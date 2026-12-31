@@ -1,18 +1,20 @@
 // The page around the games. All rules, moves and pictures come from night.wasm (Blood); this file draws the shapes it lists,
 // hands over keys and clicks, and makes the sounds.
 'use strict';
-const $=id=>document.getElementById(id), W=720, H=440;
+const $=id=>document.getElementById(id), W=720, H=440, body=document.body;
+const LIST=['siege','square','jelly'];
 const GAMES={
-  siege:{name:'Stick Siege',fn:'night_war',keys:'<b>1</b> miner <b>2</b> sword <b>3</b> archer <b>4</b> giant &nbsp; <b>Q</b> retreat <b>S</b> defend <b>E</b> attack &nbsp; <b>←</b> <b>→</b> look around',pads:[[['◀',1],['▶',2]],[]]},
-  square:{name:"Square's Bad Day",fn:'night_square',keys:'<b>←</b> <b>↑</b> <b>↓</b> <b>→</b> or <b>W</b> <b>A</b> <b>S</b> <b>D</b>',pads:[[],[null,['▲',4],null,['◀',1],['▼',8],['▶',2]]]},
-  jelly:{name:'Jelly Volley',fn:'night_jelly',keys:'Red: <b>A</b> <b>W</b> <b>D</b> &nbsp; Green: <b>←</b> <b>↑</b> <b>→</b> &nbsp; Alone: either',pads:[[['◀',16],['▲',64],['▶',32]],[['◀',1],['▲',4],['▶',2]]]},
+  siege:{name:'Stick Siege',what:'Dig gold. Train stickmen. Break the red statue.',fn:'night_war',keys:'<b>1</b><b>2</b><b>3</b><b>4</b> train &nbsp; <b>Q</b> retreat <b>S</b> defend <b>E</b> attack &nbsp; <b>←</b><b>→</b> look around',pads:[[['◀',1],['▶',2]]]},
+  square:{name:"Square's Bad Day",what:'Ten levels of dots that never stop. It counts your deaths.',fn:'night_square',keys:'<b>←</b><b>↑</b><b>↓</b><b>→</b> or <b>W</b><b>A</b><b>S</b><b>D</b>',pads:[[null,['▲',4],null,['◀',1],['▼',8],['▶',2]]]},
+  jelly:{name:'Jelly Volley',what:'Two jellies, one net, one keyboard. Grab a friend.',fn:'night_jelly',keys:'red <b>A</b><b>W</b><b>D</b> &nbsp; green <b>←</b><b>↑</b><b>→</b> &nbsp; alone: either',pads:[[['◀',16],['▲',64],['▶',32]],[['◀',1],['▲',4],['▶',2]]]},
 };
 const CODES={ArrowLeft:1,ArrowRight:2,ArrowUp:4,ArrowDown:8,KeyA:16,KeyD:32,KeyW:64,KeyS:128,Space:256,Enter:256,Digit1:512,Digit2:1024,Digit3:2048,Digit4:4096,Numpad1:512,Numpad2:1024,Numpad3:2048,Numpad4:4096,KeyQ:8192,KeyE:16384};
 const store={get(k,d){try{return JSON.parse(localStorage['night.'+k])??d}catch{return d}},set(k,v){try{localStorage['night.'+k]=JSON.stringify(v)}catch{}}};
+const still=matchMedia('(prefers-reduced-motion:reduce)').matches, wait=ms=>new Promise(r=>setTimeout(r,ms));
 
 // ---- Drawing ----
 const css=c=>'#'+c.toString(16).padStart(6,'0');
-const FONT='Verdana,Geneva,"DejaVu Sans",sans-serif', BIG='Impact,Haettenschweiler,"Arial Narrow",sans-serif';
+const FONT='Verdana,Geneva,"DejaVu Sans",sans-serif', BIG='Anton,Impact,Haettenschweiler,sans-serif';
 const letters=new TextDecoder();
 function paint(g,v,n,text,quiet){
   let i=0; g.lineCap='round';
@@ -72,58 +74,67 @@ function turn(g,id,p,o,wide){
   const n=u32(pen,2),k=wide/W;g.setTransform(k,0,0,k,0,0);
   paint(g,f32(pen+8,n[0]),n[0],new Uint8Array(e.memory.buffer,pen+8+240000,n[1]),o.demo);
 }
-let now=null,last=0,thumbs=[],keys=0,hit=0,mouse={x:-1,y:-1,down:0,click:0};
-const screen=$('screen'),pencil=screen.getContext('2d');
-function sharpen(){const w=Math.round(Math.min(screen.clientWidth*(devicePixelRatio||1),1800))||W;if(Math.abs(screen.width-w)>1){screen.width=w;screen.height=Math.round(w*H/W)}}
+let now=null,last=0,shown=0,keys=0,hit=0,mouse={x:-1,y:-1,down:0,click:0},snow=0;
+const screen=$('screen'),pencil=screen.getContext('2d'),back=$('back'),brush=back.getContext('2d'),demos={};
+function sharpen(c){const w=Math.round(Math.min(c.clientWidth*(devicePixelRatio||1),1800))||W;if(Math.abs(c.width-w)>1){c.width=w;c.height=Math.round(w*H/W)}}
 function loop(t){
-  requestAnimationFrame(loop);if(!e)return;
-  const dt=Math.min((t-last)/1000,.05);
-  if(now&&now.ready){
-    if(t-last<5)return;last=t;sharpen();
+  requestAnimationFrame(loop);if(!e||t-last<5)return;const dt=Math.min((t-last)/1000,.05);last=t;
+  if(now){
+    if(!now.ready)return;sharpen(screen);
     turn(pencil,now.id,now.p,{keys:keys|(mouse.down?65536:0),hit,mx:mouse.x,my:mouse.y,click:mouse.click,dt},screen.width);hit=0;mouse.click=0;
     const s=u32(now.p,3);
     if(now.id==='siege'&&s[1]!==now.kept){now.kept=s[1];store.set('battle',s[1])}
     if(now.id==='square'){const mark=s[1]+'/'+s[2];if(mark!==now.kept){now.kept=mark;store.set('level',s[1]);store.set('deaths',s[2])}}
-  }else if(!now&&!document.body.classList.contains('dead')&&t-last>48){
-    const d=still?0:Math.min((t-last)/1000,.05);last=t;
-    for(const c of thumbs)turn(c.g,c.id,c.p,{dt:d,demo:1},c.wide);
+  }else{
+    const alive=!body.classList.contains('dead')&&!still,cover=Math.max(innerWidth,innerHeight*W/H);
+    if(Math.abs(back.clientWidth-cover)>1){back.style.width=cover+'px';back.style.height=cover*H/W+'px'}sharpen(back);
+    const id=LIST[shown];turn(brush,id,demos[id],{dt:alive?dt:0,demo:1},back.width);
+    if(t<snow)hiss2(brush);
   }
 }
-const still=matchMedia('(prefers-reduced-motion:reduce)').matches;
+// The snow between two channels.
+function hiss2(g){g.setTransform(1,0,0,1,0,0);const s=Math.max(back.width/240,2);for(let i=0;i<5200;i++){g.fillStyle=Math.random()<.5?'#000':Math.random()<.12?'#d7142a':'#ddd';g.fillRect((Math.random()*240|0)*s,(Math.random()*147|0)*s,s*3,s)}}
 async function load(){
   const r=await fetch('night.wasm');if(!r.ok)throw Error('night.wasm: '+r.status);const b=await r.arrayBuffer();
   e=(await WebAssembly.instantiate(b,{env:{}})).instance.exports;e.__wasm_call_ctors?.();pen=room(e.night_pen_size());inp=room(32);
-  for(const c of document.querySelectorAll('[data-game]')){const id=c.dataset.game,p=room(e[GAMES[id].fn+'_size']());fresh(id,p,true);const o={g:c.getContext('2d'),id,p,wide:c.width};
-    if(id==='siege'){o.g.setTransform(1,0,0,1,0,0);for(let i=0;i<900;i++){const u=u32(inp,8),f=f32(inp,8);u.fill(0);f[5]=.05;u[7]=1;e.night_war(p,pen,inp)}}thumbs.push(o)}
+  for(const id of LIST){const p=demos[id]=room(e[GAMES[id].fn+'_size']());fresh(id,p,true);
+    // Let each one play for a while, so that something is going on when it is first seen.
+    if(id==='siege')u32(p,2)[1]=1;const n=id==='siege'?1290:id==='jelly'?50:0;for(let i=0;i<n;i++){const u=u32(inp,8),f=f32(inp,8);u.fill(0);f[5]=.05;u[7]=1;e[GAMES[id].fn](p,pen,inp)}}
   try{const z=await new Response(new Blob([b]).stream().pipeThrough(new CompressionStream('gzip'))).arrayBuffer();$('weight').textContent=Math.ceil(z.byteLength/1024)+' KB'}catch{$('weight').textContent=Math.ceil(b.byteLength/1024)+' KB'}
 }
-const ready=load().catch(x=>{console.error(x);$('plugtext').textContent='It would not wake up: this browser is missing something. Try a newer one.';throw x});ready.catch(()=>{});
+const ready=load();ready.catch(x=>{console.error(x);$('wake').hidden=true;$('sad').textContent='This browser is missing something the games need. Try a newer one.'});
 
-// ---- Moving between the wall and a game ----
-const wait=ms=>new Promise(r=>setTimeout(r,ms));
-async function fill(bar,label,ms){const a=performance.now();for(;;){const k=Math.min((performance.now()-a)/ms,1);bar.style.width=k*100+'%';if(label)label.textContent=Math.floor(k*100)+'%';if(k>=1)return;await wait(30)}}
-async function go(){
-  const id=location.hash.slice(1),game=GAMES[id];keys=hit=0;now=null;
-  for(const a of document.querySelectorAll('[data-tab]')){const on=a.dataset.tab===(game?id:'');a.classList.toggle('on',on);on?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current')}
-  $('wall').hidden=!!game;$('room').hidden=!game;if(!game||document.body.classList.contains('dead'))return;
-  const mine=now={id,ready:false};$('title').textContent=game.name;$('keys').innerHTML=game.keys;pads(game);$('loading').hidden=false;$('room').scrollIntoView({block:'start'});
-  await ready;await fill(document.querySelector('#loading i'),document.querySelector('#loading b'),still?100:700);if(now!==mine)return;
-  GAMES[id].p??=room(e[game.fn+'_size']());mine.p=GAMES[id].p;fresh(id,mine.p,false);mine.ready=true;$('loading').hidden=true;screen.focus({preventScroll:true});
-}
-addEventListener('hashchange',go);
+// ---- The blood ----
+// The name is the loading bar: it fills from the bottom, with a wave on top.
+function pour(k,t){const pts=['0% 101%'];for(let i=0;i<=24;i++){const x=i/24*100,y=100-k*112+Math.sin(i*.9+t*.006)*2.2+Math.sin(i*.37-t*.004)*2.6;pts.push(x+'% '+Math.min(Math.max(y,-1),101)+'%')}pts.push('100% 101%');$('fill').style.clipPath='polygon('+pts.join()+')'}
 $('wake').onclick=async()=>{
-  wakeEar();$('wake').hidden=true;$('plug').classList.add('on');sound(6);sound(16);$('plugtext').textContent='ONE MORE NIGHT';$('bar').hidden=false;
-  try{await ready}catch{return}
-  await fill(document.querySelector('#bar i'),null,still?100:1500);document.body.classList.remove('dead');sound(11);go();
+  wakeEar();$('wake').hidden=true;try{await ready}catch{return}
+  const ms=still?1:2300,a=performance.now();let beat=0;
+  for(;;){const t=performance.now(),k=Math.min((t-a)/ms,1);pour(k,t);$('sad').textContent='FLASH '+Math.floor(k*100)+'%';if(k*5>beat){beat++;heartbeat()}if(k>=1)break;await wait(16)}
+  $('fill').style.clipPath='none';sound(16);snow=performance.now()+350;body.classList.remove('dead');sound(11);go();
 };
-for(const a of document.querySelectorAll('a[href="#"]'))a.addEventListener('click',x=>{x.preventDefault();history.pushState(null,'',location.pathname+location.search);go()});
-addEventListener('popstate',go);
+function heartbeat(){if(quiet||!ear||ear.state!=='running')return;tone(70,38,.16,'sine',.5);tone(58,34,.2,'sine',.4,.17)}
+
+// ---- Channels and games ----
+function channel(n,silent){shown=(n+3)%3;const g=GAMES[LIST[shown]];$('no').textContent='CH 0'+(shown+1);$('game').textContent=g.name;$('what').textContent=g.what;for(const b of document.querySelectorAll('[data-ch]'))b.setAttribute('aria-pressed',b.dataset.ch==shown);if(!silent){snow=still?0:performance.now()+220;if(!quiet&&ear?.state==='running')noise(.22,2400,.12)}}
+for(const b of document.querySelectorAll('[data-ch]'))b.onclick=()=>channel(+b.dataset.ch);
+$('play').onclick=()=>{location.hash=LIST[shown]};
+async function go(){
+  const id=location.hash.slice(1),game=GAMES[id];keys=hit=0;now=null;if(body.classList.contains('dead'))return;
+  body.classList.toggle('in',!!game);if(!game)return;channel(LIST.indexOf(id),true);
+  const mine=now={id,ready:false};$('keys').innerHTML=game.keys;pads(game);await ready;if(now!==mine)return;
+  GAMES[id].p??=room(e[game.fn+'_size']());mine.p=GAMES[id].p;fresh(id,mine.p,false);mine.ready=true;screen.focus({preventScroll:true});
+}
+const home=()=>{if(location.hash)history.pushState(null,'',location.pathname+location.search);go()};
+addEventListener('hashchange',go);addEventListener('popstate',go);$('leave').onclick=home;
 
 // ---- Keys, mouse, fingers ----
 addEventListener('keydown',x=>{
-  if(x.ctrlKey||x.metaKey||x.altKey)return;wakeEar();if(!now)return;
-  if(x.code==='Escape'){history.pushState(null,'',location.pathname+location.search);go();return}
-  const k=CODES[x.code];if(!k||(document.activeElement!==screen&&/^(A|BUTTON)$/.test(document.activeElement?.tagName||'')&&k===256))return;
+  if(x.ctrlKey||x.metaKey||x.altKey)return;wakeEar();const on=document.activeElement?.tagName==='BUTTON';
+  if(body.classList.contains('dead'))return;
+  if(!now){const n={ArrowLeft:shown-1,ArrowRight:shown+1,Digit1:0,Digit2:1,Digit3:2}[x.code];if(n!==undefined)channel(n);else if((x.code==='Enter'||x.code==='Space')&&!on){x.preventDefault();$('play').click()}return}
+  if(x.code==='Escape'){home();return}
+  const k=CODES[x.code];if(!k||(on&&k===256))return;
   x.preventDefault();if(!x.repeat)hit|=k;keys|=k;
 });
 addEventListener('keyup',x=>{const k=CODES[x.code];if(k)keys&=~k});
@@ -148,9 +159,8 @@ const day=new Date(),next=trial>0?Date.now()+trial*1000:+new Date(day.getFullYea
 const newYear=!trial&&day.getMonth()===0&&day.getDate()<=7;let rang=false;
 function tick(){
   const left=Math.max(0,Math.ceil((next-Date.now())/1000)),two=n=>String(n).padStart(2,'0');
-  if(newYear||rang){$('clocklabel').textContent='it is';$('digits').textContent=rang?year:day.getFullYear();$('tonight').textContent='You made it. Go on, one more game.';$('again').hidden=false;return}
-  const days=Math.floor(left/86400);$('clocklabel').textContent=days?'New Year in':'your midnight in';$('digits').textContent=days?days+' days':[left/3600,left/60%60,left%60].map(n=>two(Math.floor(n))).join(':');
-  if(days)$('tonight').textContent='Come back on December 31. At 00:00 even the stickmen stop fighting.';
+  if(newYear||rang){$('clocklabel').textContent='it is';$('digits').textContent=rang?year:day.getFullYear();$('again').hidden=false;return}
+  const days=Math.floor(left/86400);$('clocklabel').textContent=days?'New Year in':'midnight in';$('digits').textContent=days?days+' days':[left/3600,left/60%60,left%60].map(n=>two(Math.floor(n))).join(':');
   if(left===0){rang=true;celebrate(year);tick()}
 }
 setInterval(tick,250);tick();
@@ -171,4 +181,4 @@ function burst(t){
   sparks=sparks.filter(s=>s.l>0);
   if(t<until||sparks.length)requestAnimationFrame(burst);else{flying=false;party=0;sky.classList.remove('on')}
 }
-requestAnimationFrame(loop);
+pour(0,0);channel(0,true);requestAnimationFrame(loop);
