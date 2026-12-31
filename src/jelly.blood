@@ -33,6 +33,7 @@ fn serve(mut j: Jelly) {
     j.phase = 1
     j.since = 0.0
     j.rally = 0
+    j.aim = night.pen.luck(mut j.seed) * 0.8
     j.touches = 0
     j.last = 2
     j.bx = if j.server == 0 { 180.0 } else { 540.0 }
