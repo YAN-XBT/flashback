@@ -1,33 +1,30 @@
 # FLASHBACK
 
-**A small engine for Flash-style browser games, written in [Blood](https://blood-lang.org), and three games made with it. You can make yours too.**
+**FLASHBACK is a small engine for Flash-style browser games, written in [Blood](https://blood-lang.org). Write one file, get one `game.html`, send it to anyone.**
 
-![The FLASHBACK desktop](docs/desktop.jpg)
+![The FLASHBACK site: a retro desktop with games made with the engine](docs/desktop.jpg)
 
-**[Play the games](https://yan-xbt.github.io/flashback/)** · **[Download the engine](https://yan-xbt.github.io/flashback/flashback-engine.zip)** · **[How to make a game](engine/README.md)**
+**[Play the games](https://yan-xbt.github.io/flashback/)** · **[Download FLASHBACK](https://yan-xbt.github.io/flashback/flashback-engine.zip)** · **[Read the guide](engine/README.md)**
 
 ## Why
 
-Flash made it easy to build a game and share it: one file, one click, and it ran in the browser. Adobe ended support for Flash Player on December 31, 2020. Six years later to the day, this is a small tool to make games like that again.
+Flash made it easy to build a game and share it: one file, one click, and it ran in the browser. Adobe ended support for Flash Player on December 31, 2020. FLASHBACK came out six years later to the day, so that people can make games like that again.
 
-- **You write one file** in Blood: rules, pictures and effects.
-- **You get one file back**, `game.html`, with the sounds inside. The example is 182 KB.
-- **It runs in a browser** with nothing to install. Send it to a friend or put it on any website.
+- **One file in.** Rules, pictures and effects are all in `src/game.blood`.
+- **One file out.** `game.html` has the game and its sounds inside. The example is 182 KB.
+- **Nothing to install for players.** Double click it, send it to a friend, or put it on any website.
+- **Ready for AI agents.** `AGENTS.md` teaches a coding agent the engine and the traps of Blood.
 
-FLASHBACK itself is the proof: a retro desktop with three games made with this engine, 152 KB together before sounds. It is not a copy of Flash and does not read `.swf` files. For those there is a separate window, see [below](#your-own-old-swf).
+FLASHBACK gives you shapes, textures, light, text, buttons, explosions and sparks, keyboard, mouse and touch, and a set of recorded sounds. It has no editor, no picture files, no physics and no music yet.
 
-## Make your own game
+It is not Adobe Flash and does not run `.swf` files. For those the site has a separate window, see [below](#old-swf-files).
 
-![Coin Night, the example game](docs/coin-night.jpg)
+## Make a game
 
-This is Coin Night, the example that comes with the engine: about 150 lines of Blood. **[Play it](https://yan-xbt.github.io/flashback/coin-night.html)**, then change it.
-
-1. [Download the engine](https://yan-xbt.github.io/flashback/flashback-engine.zip), or take the [`engine`](engine) folder from this repository.
-2. Install Blood 0.0.25 and `wasm-ld` (part of LLVM).
+1. [Download FLASHBACK](https://yan-xbt.github.io/flashback/flashback-engine.zip) or take the [`engine`](engine) folder.
+2. Install [Blood](https://blood-lang.org) 0.0.25 and `wasm-ld`, which is part of LLVM.
 3. Run `make.cmd` on Windows or `bash make.sh` elsewhere, and open `out/game.html`.
-4. Change `src/game.blood`.
-
-**Or ask an AI agent.** The folder has an `AGENTS.md` with the rules of the engine and of Blood. Open it in Claude Code, Codex or Cursor and say what game you want.
+4. Change `src/game.blood` and run it again.
 
 A red ball that rolls across the screen looks like this:
 
@@ -40,88 +37,47 @@ A red ball that rolls across the screen looks like this:
 }
 ```
 
-The engine has shapes, textures, light, text, buttons, explosions and sparks, keyboard, mouse and touch, and a set of recorded sounds. The [guide](engine/README.md) lists everything. Made a game? Open an issue with a link, I would love to see it.
+The [guide](engine/README.md) lists everything you can call. Built and tried on Windows so far; reports from Mac and Linux are welcome.
 
-## The games made with it
+### Or ask an AI agent
 
-All three are new games, not copies of old ones.
+Open the engine folder in Claude Code, Codex or Cursor and say what you want: "make a game where a cat jumps over rooftops". [`AGENTS.md`](engine/AGENTS.md) tells the agent how to write, build and test it.
 
-### Cave to Chrome
+## Made with FLASHBACK
 
-![Tanks and troopers meet on the road in Cave to Chrome](docs/cave-to-chrome.jpg)
+| | |
+| --- | --- |
+| [![Cave to Chrome](docs/cave-to-chrome.jpg)](https://yan-xbt.github.io/flashback/#ages) | [![Bloody Defence](docs/bloody-defence.jpg)](https://yan-xbt.github.io/flashback/#keep) |
+| **[Cave to Chrome](https://yan-xbt.github.io/flashback/#ages)**: two bases, one road, five ages from clubs to mechs. | **[Bloody Defence](https://yan-xbt.github.io/flashback/#keep)**: towers, a hero and soldiers against eight waves on each of three roads. |
+| [![Stick Siege](docs/stick-siege.jpg)](https://yan-xbt.github.io/flashback/#siege) | [![Roof Cat](docs/roof-cat.jpg)](https://yan-xbt.github.io/flashback/roof-cat.html) |
+| **[Stick Siege](https://yan-xbt.github.io/flashback/#siege)**: dig gold, train stickmen, break the red statue. | **[Roof Cat](https://yan-xbt.github.io/flashback/roof-cat.html)**: jump the gaps, eat the fish. Claude wrote it by following `AGENTS.md`. [Code](examples/roof-cat/game.blood) |
+| [![Coin Night](docs/coin-night.jpg)](https://yan-xbt.github.io/flashback/coin-night.html) | |
+| **[Coin Night](https://yan-xbt.github.io/flashback/coin-night.html)**: the example that comes with the engine, about 150 lines. [Code](engine/src/game.blood) | **Yours?** Open an issue with a link, I would love to see it. |
 
-Two bases, one road, five ages: Stone Age, Iron Age, Gunpowder, Modern War and the Chrome Age. Each age has its own fighter, shooter and giant, from clubs, slings and a dino to blades, lasers and a mech. Kills bring gold and knowledge. Spend the gold on troops and a gun for your wall, use the knowledge to evolve, and call a strike from above when the road gets crowded. Three difficulties.
+The first three live on the desktop of the [site](https://yan-xbt.github.io/flashback/) and take 152 KB together, before sounds. [More about them and the site](docs/games.md).
 
-**Controls:** `1` `2` `3` train, `4` build the gun, `Q` strike from above, `E` evolve, arrow keys look around. The buttons on the screen do the same.
-
-### Bloody Defence
-
-![Towers, soldiers and wolves on the snowy road in Bloody Defence](docs/bloody-defence.jpg)
-
-Build towers and let nobody through. There are three roads of eight waves: Mill Road, the Cold Pass and the Burnt Hills. Archers, soldiers, mages and cannons can each be raised twice or sold. A soldier tower sends out three men, and you choose where on the road they stand. You also have a hero to walk around, a rain of fire and two helpers. Raiders, wolves, brutes, bats, shamans and ogres come the other way.
-
-**Controls:** click a sign to build, click a tower to raise, sell or move its men, click the road to move the hero. `Q` fire rain, `E` helpers, `space` next wave.
-
-### Stick Siege
-
-![Stickmen marching out from their statue in Stick Siege](docs/stick-siege.jpg)
-
-Dig gold, train an army, and break the red statue before they break yours. Miners bring the gold; swordsmen, archers and giants do the fighting. You give one order to the whole army: retreat, defend or attack. Five battles in five places, and the other side gets richer in each.
-
-**Controls:** `1` `2` `3` `4` train, `Q` retreat, `S` defend, `E` attack, arrow keys look around.
-
-## Your own old .swf
-
-A bit of nostalgia next to the new games. This part is not our engine: old files are played by Ruffle.
+## Old .swf files
 
 ![An old Flash game running in the window for your own .swf](docs/your-swf.jpg)
 
-Drop an old Flash game on the page and it runs, played by [Ruffle](https://ruffle.rs). The file stays on your computer and is not sent anywhere. Many old games work, some do not. If a game needs files that lay next to it, drop them all together. No file at hand? The window has a small sample of our own.
+A bit of nostalgia next to the new games. Drop an old Flash file on the [site](https://yan-xbt.github.io/flashback/) and it runs, played by [Ruffle](https://ruffle.rs), an open Flash player made by other people and not written in Blood. The file stays on your computer. Many old games work, some do not.
 
 In the picture: Age of War, opened from a file on the player's own computer. It belongs to its author and is not part of this site or this repository.
 
-## Night Radio
+## What is where
 
-![Night Radio playing a track](docs/night-radio.jpg)
-
-A small player that keeps going while you play. It comes with five free tracks, and you can add your own mp3 files. They stay on your computer too.
-
-## Everything else
-
-- **A desktop that works like one.** Double click an icon to open it. Windows can be moved, minimised and maximised, and there is a start menu and a taskbar. Behind them, a war plays itself on the wallpaper.
-- **Separate MUSIC and SOUNDS buttons** on the taskbar.
-- **Recorded sounds.** Swords, bows, blasts and horns are real recordings, not beeps.
-- **Fireworks at midnight** by your own clock. To see them early, open the page with [`?midnight=10`](https://yan-xbt.github.io/flashback/?midnight=10): they start ten seconds later. From January 1 to 7 there is also a Fireworks button in the menu.
-- **Saved progress.** Bloody Defence and Stick Siege remember how far you got, in your own browser.
-- **Phones.** On a small screen the games open full size, with buttons to touch where a game needs them.
-- **Private.** No cookies, no counters and no requests to other sites.
-
-## How it works
-
-All rules, movement and pictures are in `src/` (Blood), built into one `night.wasm`. Each frame a game writes a list of shapes; `site/night.js` draws them, passes on keys and clicks, and plays the sounds. Swords, bows, blasts and horns are real recordings, cut and layered by `tools/foley.py` (`site/sounds/CREDITS.md`); the music of Stick Siege is by MFCC (`site/music/CREDITS.md`); the march of Cave to Chrome, clicks and a few others are made by `site/night.js` and `site/sound.js`. The radio is `site/radio.js`; `tools/radio.py <folder>` puts songs on it.
-
-## Build and check
-
-You need Blood 0.0.25, `wasm-ld` (part of LLVM) and Node.
-
-```
-bash build.sh
-node tools/ages.js     # plays whole wars on all three levels
-node tools/keep.js     # lets a plain player hold the three roads
-node tools/war.js      # plays whole battles, then presses random keys
-```
-
-`python tools/engine.py` refreshes the `engine` folder and the download from the code of the games.
-
-To open it, serve the folder `site/`, for example `python -m http.server --directory site`.
-
-The headline font is Anton, under the SIL Open Font License (`site/anton-license.txt`). Sounds and radio tracks are CC0; thanks to their authors, listed in `site/sounds/CREDITS.md` and `site/radio/CREDITS.md`.
-
-Ruffle is an open Flash player that is not ours and is not written in Blood (`site/ruffle/`, MIT or Apache 2.0, build nightly-2026-12-31, unchanged). `site/sample.swf` is our own small test movie. Not affiliated with Adobe.
+| Folder | What is in it |
+| --- | --- |
+| [`engine`](engine) | the engine, ready to copy: guide, notes for AI agents, example game |
+| [`examples`](examples) | more games for the engine; copy one over `engine/src/game.blood` to build it |
+| [`src`](src) | the code of the three games on the site |
+| [`site`](site) | the site, a retro desktop with the games |
+| [`tools`](tools) | checks that play the games, and scripts that prepare sounds and the engine |
+| [`docs`](docs) | pictures and [details about the games](docs/games.md) |
 
 ## License
 
-MIT, see `LICENSE`. Ruffle, the font, the recordings and the music have their own licenses, named above and in the folders they are in.
+[MIT](LICENSE). Other parts keep their own licenses: Ruffle is MIT or Apache 2.0 (`site/ruffle/`, build nightly-2026-12-31, unchanged), the Anton font is under the SIL Open Font License, the recorded sounds and radio tracks are CC0, and the music of Stick Siege is by MFCC under the Pixabay Content License. Authors are listed in the `CREDITS.md` files next to them. Not affiliated with Adobe.
 
 ## Author
 

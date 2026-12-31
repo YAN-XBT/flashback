@@ -1,6 +1,6 @@
 # For AI agents: making a game with this engine
 
-You are in the FLASHBACK engine: small 2D browser games written in Blood. Read this file, then `src/game.blood`, which is a complete working example. `README.md` has the table of drawing calls. `src/pen.blood` and `src/fx.blood` have the exact signatures.
+You are in FLASHBACK, a small engine for 2D browser games written in Blood. Read this file, then `src/game.blood`, which is a complete working example. `README.md` has the table of drawing calls. `src/pen.blood` and `src/fx.blood` have the exact signatures.
 
 ## The job
 

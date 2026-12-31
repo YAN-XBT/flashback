@@ -1,6 +1,6 @@
-# The FLASHBACK engine
+# FLASHBACK
 
-A small engine for Flash-style 2D games, written in [Blood](https://blood-lang.org). You write one file, `src/game.blood`, and get one file back, `out/game.html`. It has the game, the pictures and the sounds inside. Double click it, send it to a friend, or put it on any website.
+FLASHBACK is a small engine for Flash-style 2D games, written in [Blood](https://blood-lang.org). You write one file, `src/game.blood`, and get one file back, `out/game.html`. It has the game, the pictures and the sounds inside. Double click it, send it to a friend, or put it on any website.
 
 It does not run old `.swf` files. It is for making new games.
 
@@ -80,6 +80,6 @@ To use your own, replace the files, for example `sounds/coin1.mp3` to `coin3.mp3
 
 ## What it does not have
 
-No editor, no picture files, no physics, no music. The three games of [FLASHBACK](https://github.com/YAN-XBT/flashback) are made with the same drawing, input and effects, and their code is a good place to see how far this goes.
+No editor, no picture files, no physics, no music. The [games on the site](https://yan-xbt.github.io/flashback/) are made with the same drawing, input and effects, and [their code](https://github.com/YAN-XBT/flashback/tree/main/src) shows how far this goes. A smaller second example, Roof Cat, is in [`examples`](https://github.com/YAN-XBT/flashback/tree/main/examples).
 
 MIT License. Made by [YAN-XBT](https://github.com/YAN-XBT).
