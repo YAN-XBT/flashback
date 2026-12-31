@@ -13,6 +13,10 @@ It does not run old `.swf` files. It is for making new games.
 
 Built and tried on Windows so far. If something does not work on a Mac or Linux, please open an issue.
 
+## Or let an AI agent do it
+
+Open this folder in Claude Code, Codex, Cursor or another coding agent and ask for a game: "make a game where a cat jumps over rooftops". `AGENTS.md` tells it how the engine works, which mistakes to avoid in Blood, and how to build and test. In a chat without access to files, attach `AGENTS.md`, `README.md` and the files in `src/`, then paste the answer into `src/game.blood`.
+
 ## How a game works
 
 The picture is 720 wide and 440 high, whatever the size of the window. A game has three functions:
@@ -70,6 +74,8 @@ To use your own, replace the files, for example `sounds/coin1.mp3` to `coin3.mp3
 - `src/game.blood`: your game
 - `src/pen.blood`, `src/fx.blood`, `src/sounds.blood`: the engine
 - `page/`: the page around the game, plain JavaScript that puts the shapes on the screen
+- `AGENTS.md`: the same for AI agents; `CLAUDE.md` points to it
+- `test.mjs`: plays the built game with random keys and tells if it breaks (`node test.mjs`)
 - `pack/pack.blood`: puts everything into one file, also written in Blood
 
 ## What it does not have

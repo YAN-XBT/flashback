@@ -27,6 +27,8 @@ This is Coin Night, the example that comes with the engine: about 150 lines of B
 3. Run `make.cmd` on Windows or `bash make.sh` elsewhere, and open `out/game.html`.
 4. Change `src/game.blood`.
 
+**Or ask an AI agent.** The folder has an `AGENTS.md` with the rules of the engine and of Blood. Open it in Claude Code, Codex or Cursor and say what game you want.
+
 A red ball that rolls across the screen looks like this:
 
 ```blood
