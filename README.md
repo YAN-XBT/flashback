@@ -18,7 +18,7 @@ These are not the old games and not Flash. Nothing was taken from them. No cooki
 
 ## How it works
 
-All rules, movement and pictures are in `src/` (Blood), built into one `night.wasm`. Each frame a game writes a list of shapes; `site/night.js` draws them, passes on keys and clicks, and plays the sounds. Swords, bows, blasts and horns are real recordings, cut and layered by `tools/foley.py` (`site/sounds/CREDITS.md`); music, clicks and a few others are made by `site/sound.js`. The radio is `site/radio.js`; `tools/radio.py <folder>` puts songs on it.
+All rules, movement and pictures are in `src/` (Blood), built into one `night.wasm`. Each frame a game writes a list of shapes; `site/night.js` draws them, passes on keys and clicks, and plays the sounds. Swords, bows, blasts and horns are real recordings, cut and layered by `tools/foley.py` (`site/sounds/CREDITS.md`); the music of Stick Siege is by mfcc (`site/music/CREDITS.md`); the march of Cave to Chrome, clicks and a few others are made by `site/night.js` and `site/sound.js`. The radio is `site/radio.js`; `tools/radio.py <folder>` puts songs on it.
 
 ## Build and check
 
@@ -35,7 +35,7 @@ node tools/jelly.js    # lets the computer play itself
 
 To open it, serve the folder `site/`, for example `python -m http.server --directory site`.
 
-The headline font is Anton, under the SIL Open Font License (`site/anton-license.txt`). All recordings are CC0; thanks to their authors, listed in `site/sounds/CREDITS.md` and `site/radio/CREDITS.md`.
+The headline font is Anton, under the SIL Open Font License (`site/anton-license.txt`). Sounds and radio tracks are CC0; thanks to their authors, listed in `site/sounds/CREDITS.md` and `site/radio/CREDITS.md`.
 
 ## Your own old .swf
 
