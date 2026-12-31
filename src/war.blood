@@ -1,0 +1,722 @@
+/// STICK SIEGE: dig gold, train stickmen, break the other statue before they break yours. Five battles.
+namespace night.war
+
+const LONG: f32 = 1900.0
+const STATUE: f32 = 800.0
+const MOST: u64 = 96
+const BATTLES: u32 = 5
+const FLOOR: f32 = 318.0
+
+/// By kind: nothing, miner, swordsman, archer, giant.
+const COST: [f32; 5] = [0.0, 100.0, 125.0, 200.0, 650.0]
+const DRILL: [f32; 5] = [0.0, 2.5, 2.5, 3.5, 8.0]
+const LIFE: [f32; 5] = [0.0, 45.0, 95.0, 55.0, 460.0]
+const SPEED: [f32; 5] = [0.0, 78.0, 72.0, 62.0, 40.0]
+const REACH: [f32; 5] = [0.0, 0.0, 26.0, 270.0, 44.0]
+const REST: [f32; 5] = [0.0, 1.0, 0.85, 1.5, 1.7]
+const HURT: [f32; 5] = [0.0, 0.0, 18.0, 15.0, 52.0]
+const NAMES: [str; 5] = ["", "MINER", "SWORD", "ARCHER", "GIANT"]
+const PLACES: [str; 5] = ["THE MEADOW", "THE DUNES", "THE RED EVENING", "THE LONG NIGHT", "THE LAST SNOW"]
+/// Sky above, sky below, far hills, near hills, ground.
+const SKIES: [[u32; 5]; 5] = [[0x4FA9E8, 0xD9F1FF, 0x9CCB86, 0x74B25E, 0x5E9A48], [0xE8A94F, 0xFFF0CF, 0xE3BE85, 0xD3A464, 0xC4924F], [0x5B1E4B, 0xFF8A4C, 0x7C2F4A, 0x5A2140, 0x8A5A3C], [0x070B22, 0x2B3A74, 0x18224C, 0x101838, 0x2C3B4E], [0x24344F, 0xA9BED6, 0x8FA5BD, 0xB9C9D9, 0xEAF1F7]]
+/// How fast the other side gets its gold in each battle.
+const WEALTH: [f32; 5] = [0.5, 0.62, 0.72, 0.84, 0.92]
+
+@repr(C) @derive(Copy) pub struct Unit { kind: u32, team: u32, struck: u32, x: f32, y: f32, hp: f32, cool: f32, walk: f32, load: f32, work: f32, dead: f32, sore: f32, face: f32, moving: f32 }
+@repr(C) @derive(Copy) pub struct Side { gold: f32, hp: f32, drill: f32, order: u32, waiting: u32, queue: [u32; 8] }
+@repr(C) @derive(Copy) pub struct Arrow { on: u32, team: u32, x: f32, y: f32, vx: f32, vy: f32, floor: f32, old: f32 }
+@repr(C) @derive(Copy) pub struct Speck { life: f32, x: f32, y: f32, vx: f32, vy: f32, size: f32, color: u32 }
+@repr(C) @derive(Copy) pub struct War {
+    pub phase: u32
+    pub battle: u32
+    pub seed: u32
+    fallen: u32
+    t: f32
+    cam: f32
+    shake: f32
+    wish: u32
+    since: f32
+    sides: [Side; 2]
+    units: [Unit; 96]
+    arrows: [Arrow; 48]
+    specks: [Speck; 96]
+    next: u32
+}
+
+fn home(team: u32) -> f32 { if team == 0 { 150.0 } else { LONG - 150.0 } }
+fn ahead(team: u32) -> f32 { if team == 0 { 1.0 } else { -1.0 } }
+fn tint(team: u32) -> u32 { if team == 0 { 0x17171C } else { 0xB4141E } }
+
+fn begin(mut w: War, battle: u32) {
+    let seed = w.seed
+    let fallen = w.fallen
+    let none = Unit { kind: 0, team: 0, struck: 0, x: 0.0, y: 0.0, hp: 0.0, cool: 0.0, walk: 0.0, load: 0.0, work: 0.0, dead: 0.0, sore: 0.0, face: 1.0, moving: 0.0 }
+    let side = Side { gold: 250.0, hp: STATUE, drill: 0.0, order: 0, waiting: 0, queue: [0; 8] }
+    w.phase = 1
+    w.battle = battle
+    w.seed = seed
+    w.fallen = fallen
+    w.t = 0.0
+    w.cam = 0.0
+    w.shake = 0.0
+    w.wish = 0
+    w.since = 0.0
+    w.sides = [side, side]
+    for i in 0..MOST { w.units[i] = none; w.specks[i].life = 0.0 }
+    for i in 0..48 { w.arrows[i].on = 0 }
+    for team in [0u32, 1] {
+        join(mut w, team, 1)
+        join(mut w, team, 1)
+        join(mut w, team, 2)
+    }
+}
+
+fn join(mut w: War, team: u32, kind: u32) {
+    let y = night.pen.luck(mut w.seed) * 46.0
+    for i in 0..MOST {
+        if w.units[i].kind != 0 { continue }
+        w.units[i] = Unit { kind, team, struck: 1, x: home(team) - ahead(team) * 40.0, y, hp: LIFE[kind.to_u64()], cool: 0.0, walk: y, load: 0.0, work: 0.0, dead: 0.0, sore: 0.0, face: ahead(team), moving: 0.0 }
+        return
+    }
+}
+
+pub fn count(w: War, team: u32, kind: u32) -> u32 {
+    let n: u32 = 0
+    for u in w.units { if u.kind == kind && u.team == team && u.dead == 0.0 { n += 1 } }
+    n
+}
+
+fn army(w: War, team: u32) -> u32 { count(w, team, 2) + count(w, team, 3) + count(w, team, 4) * 3 }
+
+fn crowd(w: War, team: u32) -> u32 { count(w, team, 1) + count(w, team, 2) + count(w, team, 3) + count(w, team, 4) + w.sides[team.to_u64()].waiting }
+
+/// Pays for one more and puts it in line. False if there is no gold, no place in line or no room.
+fn order(mut w: War, team: u32, kind: u32) -> bool {
+    let s = w.sides[team.to_u64()]
+    if s.gold < COST[kind.to_u64()] || s.waiting >= 8 || crowd(w, team) >= 36 { return false }
+    s.gold -= COST[kind.to_u64()]
+    s.queue[s.waiting.to_u64()] = kind
+    s.waiting += 1
+    w.sides[team.to_u64()] = s
+    true
+}
+
+fn puff(mut w: War, x: f32, y: f32, n: u64, color: u32, force: f32) {
+    for _i in 0..n {
+        let k = w.next.to_u64() % 96
+        w.next = (w.next + 1) % 96
+        let a = night.pen.luck(mut w.seed) * 6.28
+        let f = force * (0.3 + night.pen.luck(mut w.seed))
+        w.specks[k] = Speck { life: 0.5 + night.pen.luck(mut w.seed) * 0.4, x, y, vx: std.f32.cos(a) * f, vy: std.f32.sin(a) * f - force * 0.8, size: 1.5 + night.pen.luck(mut w.seed) * 2.5, color }
+    }
+}
+
+fn strike(mut w: War, mut p: night.pen.Pen, k: u64, much: f32) {
+    if w.units[k].dead > 0.0 { return }
+    w.units[k].hp -= much
+    w.units[k].sore = 0.15
+    let x = w.units[k].x
+    let y = FLOOR + w.units[k].y - 26.0
+    let c = tint(w.units[k].team)
+    puff(mut w, x, y, 3, c, 60.0)
+    if w.units[k].hp <= 0.0 {
+        w.units[k].dead = 0.01
+        w.fallen += 1
+        puff(mut w, x, y, 9, c, 110.0)
+        p.sound(5.0)
+    }
+}
+
+fn hit_statue(mut w: War, team: u32, much: f32) {
+    let k = team.to_u64()
+    w.sides[k].hp -= much
+    w.shake = 0.15
+    let x = home(team)
+    puff(mut w, x, FLOOR - 40.0, 3, 0x8E8A84, 80.0)
+}
+
+/// The nearest foe of unit `i`, as its place in the list and how far it is.
+fn nearest(w: War, i: u64) -> (u64, f32) {
+    let best = (MOST, 99999.0f32)
+    let u = w.units[i]
+    for k in 0..MOST {
+        let v = w.units[k]
+        if v.kind == 0 || v.dead > 0.0 || v.team == u.team { continue }
+        let d = std.f32.abs(v.x - u.x)
+        if d < best.1 { best = (k, d) }
+    }
+    best
+}
+
+fn shoot(mut w: War, from: Unit, x: f32, y: f32) {
+    for i in 0..48 {
+        if w.arrows[i].on != 0 { continue }
+        let far = x - from.x
+        let time = 0.35 + std.f32.abs(far) / 420.0
+        let y0 = FLOOR + from.y - 30.0
+        w.arrows[i] = Arrow { on: 1, team: from.team, x: from.x, y: y0, vx: far / time, vy: (y - y0) / time - 260.0 * time, floor: y + 26.0, old: 0.0 }
+        return
+    }
+}
+
+fn act(mut w: War, mut p: night.pen.Pen, i: u64, dt: f32) {
+    let u = w.units[i]
+    let kind = u.kind.to_u64()
+    let dir = ahead(u.team)
+    let foe = nearest(w, i)
+    let goal = u.x
+    if u.kind == 1 {
+        let rock = home(u.team) + dir * (165.0 + u.y * 0.5)
+        if u.load == 0.0 {
+            goal = rock
+            if std.f32.abs(u.x - rock) < 4.0 {
+                let before = u.work
+                u.work += dt
+                u.face = dir
+                if (before * 2.0).to_u32() != (u.work * 2.0).to_u32() && u.team == 0 && w.t > 1.0 { p.sound(9.0) }
+                if u.work > 1.9 { u.work = 0.0; u.load = 1.0 }
+            }
+        } else {
+            goal = home(u.team)
+            if std.f32.abs(u.x - goal) < 6.0 {
+                u.load = 0.0
+                w.sides[u.team.to_u64()].gold += if u.team == 0 { 30.0 } else { 30.0 * WEALTH[w.battle.to_u64()] }
+                if u.team == 0 { p.sound(3.0) }
+            }
+        }
+    } else {
+        let other = 1 - u.team
+        let gate = home(other)
+        let post = home(u.team) + dir * (300.0 + if u.kind == 3 { -60.0 } else { u.y })
+        let reach = REACH[kind]
+        let to_gate = std.f32.abs(gate - u.x)
+        // The statue counts as a foe that never moves.
+        let far = night.pen.low(foe.1, to_gate - 14.0)
+        let statue = to_gate - 14.0 <= foe.1
+        let aim = if statue { gate } else { w.units[foe.0].x }
+        let task = w.sides[u.team.to_u64()].order
+        let near_home = std.f32.abs(aim - home(u.team)) < 560.0
+        let busy = far <= reach
+        if task == 2 { goal = home(u.team) - dir * 30.0 } else if task == 1 || near_home { if !busy { goal = aim } } else { goal = post }
+        if busy && (task != 2 || far < 60.0) {
+            goal = u.x
+            u.face = if aim > u.x { 1.0 } else { -1.0 }
+            if u.cool <= 0.0 { u.cool = REST[kind]; u.struck = 0 }
+        }
+        if u.struck == 0 && u.cool <= REST[kind] - 0.22 {
+            u.struck = 1
+            if u.kind == 3 {
+                p.sound(2.0)
+                shoot(mut w, u, aim, if statue { FLOOR - 30.0 } else { FLOOR + w.units[foe.0].y - 24.0 })
+            } else if far <= reach * 1.4 {
+                if statue { hit_statue(mut w, other, HURT[kind]); p.sound(6.0) } else {
+                    if u.kind == 4 {
+                        w.shake = 0.12
+                        for k in 0..MOST {
+                            let v = w.units[k]
+                            if v.kind != 0 && v.team == other && std.f32.abs(v.x - u.x - u.face * 26.0) < 34.0 { strike(mut w, mut p, k, HURT[4]); w.units[k].x += u.face * 14.0 }
+                        }
+                        p.sound(6.0)
+                    } else { strike(mut w, mut p, foe.0, HURT[kind]); p.sound(4.0) }
+                }
+            }
+        }
+    }
+    // Walk, but not through one's own.
+    let gap = goal - u.x
+    u.moving = 0.0
+    if std.f32.abs(gap) > 3.0 {
+        let step = SPEED[kind] * dt
+        let way = if gap > 0.0 { 1.0f32 } else { -1.0 }
+        u.x += way * night.pen.low(step, std.f32.abs(gap))
+        u.face = way
+        u.walk += dt * SPEED[kind] * 0.16
+        u.moving = 1.0
+    } else if u.kind != 1 && u.cool <= 0.0 { u.face = dir }
+    if u.kind != 1 {
+        for k in 0..i {
+            let v = w.units[k]
+            if v.kind > 1 && v.team == u.team && v.dead == 0.0 && std.f32.abs(v.x - u.x) < 11.0 && std.f32.abs(v.y - u.y) < 9.0 { u.x += if u.x >= v.x { 22.0 * dt } else { -22.0 * dt } }
+        }
+    }
+    u.cool -= dt
+    u.sore -= dt
+    // A blow may have reached this one meanwhile, so only its own things are written back.
+    u.hp = w.units[i].hp
+    u.dead = w.units[i].dead
+    w.units[i] = u
+}
+
+/// What a side without a player does: keep miners, save for something, attack when there are enough.
+fn think(mut w: War, team: u32, dt: f32, skill: u32) {
+    let k = team.to_u64()
+    if w.wish == 0 || team == 0 {
+        let miners = count(w, team, 1)
+        let r = night.pen.luck(mut w.seed)
+        let want = if miners < 3 + skill / 2 { 1u32 } else if r < 0.12 && skill >= 2 { 4 } else if r < 0.5 && skill >= 1 { 3 } else { 2 }
+        if team == 0 { let _ = order(mut w, 0, want) } else { w.wish = want }
+    }
+    if team == 1 && order(mut w, 1, w.wish) { w.wish = 0 }
+    let strong = army(w, team)
+    let first = 60.0 - skill.to_f32() * 4.0
+    if w.sides[k].order == 1 { if strong <= 1 { w.sides[k].order = 0 } } else if w.t > first && strong >= 4 + skill { w.sides[k].order = 1 }
+    w.sides[k].gold += dt * 5.0 * if team == 1 { WEALTH[w.battle.to_u64()] } else { 1.0 }
+}
+
+pub fn step(mut w: War, mut p: night.pen.Pen, dt: f32, both: bool) {
+    w.t += dt
+    if w.shake > 0.0 { w.shake -= dt }
+    think(mut w, 1, dt, w.battle)
+    if both { think(mut w, 0, dt, w.battle) } else { w.sides[0].gold += dt * 5.0 }
+    for team in 0..2 {
+        let s = w.sides[team]
+        if s.waiting > 0 {
+            s.drill += dt
+            let kind = s.queue[0]
+            if s.drill >= DRILL[kind.to_u64()] {
+                s.drill = 0.0
+                for q in 1..8 { s.queue[q - 1] = s.queue[q] }
+                s.waiting -= 1
+                join(mut w, team.to_u32(), kind)
+                if team == 0 { p.sound(7.0) }
+            }
+            w.sides[team] = s
+        }
+    }
+    for i in 0..MOST {
+        if w.units[i].kind == 0 { continue }
+        if w.units[i].dead > 0.0 {
+            w.units[i].dead += dt
+            if w.units[i].dead > 4.0 { w.units[i].kind = 0 }
+        } else { act(mut w, mut p, i, dt) }
+    }
+    for i in 0..48 {
+        let a = w.arrows[i]
+        if a.on == 0 { continue }
+        if a.on == 2 { a.old += dt; if a.old > 1.5 { a.on = 0 }; w.arrows[i] = a; continue }
+        a.vy += 520.0 * dt
+        a.x += a.vx * dt
+        a.y += a.vy * dt
+        let other = 1 - a.team
+        let done = false
+        if std.f32.abs(a.x - home(other)) < 14.0 && a.y > FLOOR - 90.0 { hit_statue(mut w, other, HURT[3] * 0.6); done = true }
+        if !done && a.vy > 0.0 {
+            for k in 0..MOST {
+                let v = w.units[k]
+                if v.kind == 0 || v.team != other || v.dead > 0.0 { continue }
+                let foot = FLOOR + v.y
+                if std.f32.abs(v.x - a.x) < 11.0 && a.y > foot - (if v.kind == 4 { 74.0f32 } else { 46.0 }) && a.y < foot + 4.0 { strike(mut w, mut p, k, HURT[3]); done = true; break }
+            }
+        }
+        if done { a.on = 0 } else if a.y > a.floor { a.on = 2 }
+        w.arrows[i] = a
+    }
+    for i in 0..96 {
+        if w.specks[i].life <= 0.0 { continue }
+        let s = w.specks[i]
+        s.life -= dt
+        s.vy += 420.0 * dt
+        s.x += s.vx * dt
+        s.y += s.vy * dt
+        w.specks[i] = s
+    }
+    if w.sides[1].hp <= 0.0 { over(mut w, mut p, 1) } else if w.sides[0].hp <= 0.0 { over(mut w, mut p, 0) }
+}
+
+/// `lost` is the side whose statue fell.
+fn over(mut w: War, mut p: night.pen.Pen, lost: u32) {
+    w.phase = if lost == 0 { 3 } else if w.battle + 1 >= BATTLES { 4 } else { 2 }
+    w.since = 0.0
+    w.sides[lost.to_u64()].hp = 0.0
+    puff(mut w, home(lost), FLOOR - 40.0, 60, 0x8E8A84, 260.0)
+    p.sound(if lost == 0 { 12.0 } else { 11.0 })
+}
+
+/// One stickman. `swing` runs from 1 at the start of a blow to 0.
+fn stick(mut p: night.pen.Pen, u: Unit, x: f32, y: f32, swing: f32, cheer: f32) {
+    let s: f32 = if u.kind == 4 { 1.75 } else { 1.0 }
+    let f = u.face
+    let y2 = y - cheer * 9.0 * s
+    let wide = 3.4 * (if u.kind == 4 { 1.5f32 } else { 1.0 })
+    let c = if u.sore > 0.0 { 0xFFFFFFu32 } else { tint(u.team) }
+    let lean = if u.moving > 0.0 { 3.0 * f * s } else { 0.0 }
+    let hip = (x, y2 - 17.0 * s)
+    let neck = (x + lean, y2 - 33.0 * s)
+    p.ink(0x000000, 0.18)
+    p.rect(x - 9.0 * s, y - 1.0, 18.0 * s, 3.0)
+    p.ink(c, 1.0)
+    for side in [1.0f32, -1.0] {
+        let a = std.f32.sin(u.walk) * side * u.moving
+        let foot = (x + a * 9.0 * s + side * 3.5 * s * (1.0 - u.moving), y2 - night.pen.high(std.f32.cos(u.walk) * side, 0.0) * 4.0 * s * u.moving)
+        let knee = ((hip.0 + foot.0) / 2.0 + f * 2.5 * s, (hip.1 + foot.1) / 2.0)
+        p.line(hip.0, hip.1, knee.0, knee.1, wide)
+        p.line(knee.0, knee.1, foot.0, foot.1, wide)
+    }
+    p.line(hip.0, hip.1, neck.0, neck.1, wide)
+    p.dot(neck.0 + f * s, neck.1 - 6.0 * s, 6.6 * s)
+    let arm = (neck.0, neck.1 + 4.0 * s)
+    if cheer > 0.0 || u.moving < 0.0 {
+        p.line(arm.0, arm.1, arm.0 - 9.0 * s, arm.1 - 14.0 * s, wide)
+        p.line(arm.0, arm.1, arm.0 + 9.0 * s, arm.1 - 14.0 * s, wide)
+        return
+    }
+    let metal: u32 = 0xC9CED6
+    if u.kind == 1 {
+        let up = if u.work > 0.0 { std.f32.sin(u.work * 12.5) } else { 0.0 }
+        let hand = (arm.0 + f * 9.0, arm.1 + 4.0 - up * 8.0)
+        p.line(arm.0, arm.1, hand.0, hand.1, wide)
+        if u.load > 0.0 {
+            p.ink(0x5A3D22, 1.0)
+            p.dot(x - f * 9.0, y2 - 28.0, 7.5)
+            p.ink(0xF6C52E, 1.0)
+            p.dot(x - f * 9.0, y2 - 33.0, 4.0)
+        } else {
+            p.ink(0x7A5230, 1.0)
+            p.line(hand.0 - f * 3.0, hand.1 + 5.0, hand.0 + f * 6.0, hand.1 - 11.0, 2.4)
+            p.ink(metal, 1.0)
+            p.line(hand.0 - f, hand.1 - 14.0, hand.0 + f * 13.0, hand.1 - 7.0, 3.0)
+        }
+        return
+    }
+    if u.kind == 3 {
+        let pull = swing * 7.0
+        let grip = (arm.0 + f * 13.0, arm.1 - 1.0)
+        let back = (arm.0 + f * (4.0 - pull), arm.1 - 1.0)
+        p.line(arm.0, arm.1, grip.0, grip.1, wide)
+        p.line(arm.0, arm.1, back.0, back.1, wide)
+        p.ink(0x7A5230, 1.0)
+        p.line(grip.0 - f * 4.0, grip.1 - 14.0, grip.0 + f * 2.0, grip.1 - 5.0, 2.4)
+        p.line(grip.0 + f * 2.0, grip.1 - 5.0, grip.0 + f * 2.0, grip.1 + 5.0, 2.4)
+        p.line(grip.0 + f * 2.0, grip.1 + 5.0, grip.0 - f * 4.0, grip.1 + 14.0, 2.4)
+        p.ink(0xF2EFE8, 0.9)
+        p.line(grip.0 - f * 4.0, grip.1 - 14.0, back.0, back.1, 1.0)
+        p.line(back.0, back.1, grip.0 - f * 4.0, grip.1 + 14.0, 1.0)
+        return
+    }
+    // The blade starts behind the head and comes down in front.
+    let a = if swing > 0.0 { -2.4 + (1.0 - swing) * 3.0 } else { -1.05 + std.f32.sin(u.walk) * 0.1 }
+    let long: f32 = if u.kind == 4 { 34.0 } else { 21.0 }
+    let hand = (arm.0 + f * std.f32.cos(a) * 10.0 * s, arm.1 + std.f32.sin(a) * 8.0 * s + 3.0 * s)
+    let tip = (hand.0 + f * std.f32.cos(a) * long, hand.1 + std.f32.sin(a) * long)
+    p.line(arm.0, arm.1, hand.0, hand.1, wide)
+    p.line(arm.0, arm.1, arm.0 + f * 7.0 * s, arm.1 + 9.0 * s, wide)
+    if u.kind == 4 {
+        p.ink(0x5A3D22, 1.0)
+        p.line(hand.0, hand.1, tip.0, tip.1, 6.0)
+        p.ink(0x6E6A66, 1.0)
+        p.dot(tip.0, tip.1, 11.0)
+        p.ink(0x8E8A84, 1.0)
+        p.dot(tip.0 - 2.0, tip.1 - 3.0, 6.0)
+    } else {
+        p.ink(0xF6C52E, 1.0)
+        p.dot(hand.0, hand.1, 3.0)
+        p.ink(metal, 1.0)
+        p.line(hand.0, hand.1, tip.0, tip.1, 3.2)
+        p.ink(if u.team == 0 { 0x3A6EA5 } else { 0x6A0B12 }, 1.0)
+        p.dot(arm.0 + f * 8.0, arm.1 + 8.0, 6.5)
+        p.ink(0xFFFFFF, 0.5)
+        p.dot(arm.0 + f * 7.0, arm.1 + 6.0, 2.2)
+    }
+}
+
+fn hills(mut p: night.pen.Pen, cam: f32, slow: f32, base: f32, tall: f32, c: u32) {
+    p.ink(c, 1.0)
+    let from = cam * slow
+    let step: f32 = 24.0
+    let first = std.f32.floor(from / step) * step
+    p.shape(35)
+    p.point(first - from, base)
+    for i in 0..33 {
+        let a = first + i.to_f32() * step
+        p.point(a - from, base - tall * (0.55 + 0.3 * std.f32.sin(a * 0.011 + tall) + 0.15 * std.f32.sin(a * 0.031)))
+    }
+    p.point(first + 32.0 * step - from, base)
+}
+
+fn scenery(w: War, mut p: night.pen.Pen, cam: f32) {
+    let look = SKIES[w.battle.to_u64()]
+    p.fade(0.0, 0.0, night.pen.W, 300.0, look[0], look[1])
+    if w.battle >= 3 {
+        p.ink(0xFFFFFF, 0.8)
+        for i in 0..40 { let k = i.to_f32(); p.dot((k * 97.3) % 720.0, (k * 53.7) % 190.0, 0.7 + (k % 3.0) * 0.4) }
+    }
+    p.ink(if w.battle >= 3 { 0xF5F1DC } else { 0xFFF6C9 }, 0.95)
+    p.dot(560.0 - cam * 0.04, if w.battle == 2 { 190.0 } else { 92.0 }, 30.0)
+    hills(mut p, cam, 0.2, 300.0, 120.0, look[2])
+    hills(mut p, cam, 0.45, 304.0, 66.0, look[3])
+    p.ink(look[4], 1.0)
+    p.rect(0.0, 296.0, night.pen.W, 144.0)
+    p.ink(0x000000, 0.12)
+    let first = std.f32.floor(cam / 60.0) * 60.0
+    for i in 0..14 {
+        let x = first + i.to_f32() * 60.0
+        let y = 306.0 + (std.f32.abs(std.f32.sin(x)) * 66.0)
+        p.line(x - cam, y, x - cam + 4.0, y - 6.0, 2.0)
+        p.line(x - cam + 5.0, y, x - cam + 7.0, y - 5.0, 2.0)
+    }
+    if w.battle == 4 {
+        p.ink(0xFFFFFF, 0.9)
+        for i in 0..60 {
+            let k = i.to_f32()
+            let y = (k * 71.0 + w.t * (30.0 + k % 20.0)) % 380.0
+            let x = (k * 131.0 + std.f32.sin(w.t + k) * 14.0 + 720.0 * 9.0 - cam * 0.7) % 720.0
+            p.dot(x, y, 1.0 + (k % 3.0) * 0.6)
+        }
+    }
+}
+
+fn statue(w: War, mut p: night.pen.Pen, team: u32, cam: f32) {
+    let x = home(team) - cam
+    if x < -90.0 || x > 810.0 { return }
+    let f = ahead(team)
+    let hp = w.sides[team.to_u64()].hp / STATUE
+    let y = FLOOR + 6.0
+    p.ink(0x000000, 0.2)
+    p.rect(x - 38.0, y - 2.0, 76.0, 6.0)
+    p.fade(x - 32.0, y - 22.0, 64.0, 22.0, 0xB9B4AC, 0x7E7A74)
+    p.fade(x - 24.0, y - 32.0, 48.0, 10.0, 0xCFCAC2, 0x98948D)
+    if hp <= 0.0 { return }
+    p.ink(0xA39E96, 1.0)
+    p.line(x, y - 60.0, x - 9.0, y - 34.0, 8.0)
+    p.line(x, y - 60.0, x + 9.0, y - 34.0, 8.0)
+    p.line(x, y - 60.0, x, y - 88.0, 9.0)
+    p.dot(x, y - 101.0, 12.0)
+    p.line(x, y - 84.0, x + f * 20.0, y - 98.0, 7.0)
+    p.line(x, y - 84.0, x - f * 14.0, y - 70.0, 7.0)
+    p.ink(if team == 0 { 0x3A6EA5 } else { 0xB4141E }, 1.0)
+    p.line(x + f * 20.0, y - 90.0, x + f * 20.0, y - 140.0, 3.0)
+    let wave = std.f32.sin(w.t * 4.0) * 3.0
+    p.tri(x + f * 20.0, y - 140.0, x + f * 20.0, y - 122.0, x + f * 48.0, y - 131.0 + wave)
+    p.ink(0x4A4743, 0.9)
+    if hp < 0.75 { p.line(x - 3.0, y - 84.0, x + 3.0, y - 76.0, 1.5); p.line(x + 3.0, y - 76.0, x - 2.0, y - 68.0, 1.5) }
+    if hp < 0.5 { p.line(x - 6.0, y - 106.0, x + 2.0, y - 98.0, 1.5); p.line(x - 26.0, y - 18.0, x - 12.0, y - 6.0, 1.5) }
+    if hp < 0.25 { p.line(x + 8.0, y - 44.0, x + 1.0, y - 52.0, 1.5); p.line(x + 10.0, y - 30.0, x + 24.0, y - 12.0, 1.5) }
+}
+
+fn world(w: War, mut p: night.pen.Pen, party: bool) {
+    let cam = w.cam + if w.shake > 0.0 { std.f32.sin(w.t * 90.0) * 3.0 } else { 0.0 }
+    scenery(w, mut p, cam)
+    for team in [0u32, 1] {
+        let x = home(team) + ahead(team) * 190.0 - cam
+        if x > -60.0 && x < 780.0 {
+            for k in [(0.0f32, 0.0f32, 20.0f32), (-19.0, 6.0, 13.0), (20.0, 7.0, 14.0)] {
+                p.ink(0x6B5B3A, 1.0)
+                p.dot(x + k.0, FLOOR + k.1 - 6.0, k.2)
+                p.ink(0xF6C52E, 1.0)
+                p.dot(x + k.0 - 4.0, FLOOR + k.1 - 11.0, k.2 * 0.32)
+                p.dot(x + k.0 + 6.0, FLOOR + k.1 - 5.0, k.2 * 0.24)
+            }
+        }
+        statue(w, mut p, team, cam)
+    }
+    // Those further back are drawn first.
+    for band in 0..6 {
+        for u in w.units {
+            if u.kind == 0 || night.pen.low(u.y / 8.0, 5.0).to_u32() != band.to_u32() { continue }
+            let x = u.x - cam
+            if x < -50.0 || x > 770.0 { continue }
+            let y = FLOOR + u.y
+            let rest = REST[u.kind.to_u64()]
+            let swing = if u.kind != 1 && u.cool > rest - 0.4 { (u.cool - rest + 0.4) / 0.4 } else { 0.0 }
+            if u.dead > 0.0 {
+                if u.dead > 3.4 && ((u.dead * 12.0).to_u32()) % 2 == 0 { continue }
+                p.turn(x, y, -u.face * night.pen.low(u.dead * 4.0, 1.5))
+                stick(mut p, Unit { sore: 0.0, moving: 0.0, ..u }, x, y, 0.0, 0.0)
+                p.pop()
+                continue
+            }
+            let happy = party || (w.phase == 3 && u.team == 1) || ((w.phase == 2 || w.phase == 4) && u.team == 0)
+            stick(mut p, u, x, y, swing, if happy { 0.05 + std.f32.abs(std.f32.sin(w.t * 6.0 + u.walk)) } else { 0.0 })
+            if u.hp < LIFE[u.kind.to_u64()] {
+                let top = y - if u.kind == 4 { 90.0 } else { 54.0 }
+                p.ink(0x000000, 0.6)
+                p.rect(x - 11.0, top, 22.0, 4.0)
+                p.ink(if u.team == 0 { 0x4CC04A } else { 0xE8323E }, 1.0)
+                p.rect(x - 10.0, top + 1.0, 20.0 * u.hp / LIFE[u.kind.to_u64()], 2.0)
+            }
+        }
+    }
+    p.ink(0x3B2A1A, 1.0)
+    for a in w.arrows {
+        if a.on == 0 { continue }
+        let v = std.f32.sqrt(a.vx * a.vx + a.vy * a.vy) + 0.01
+        p.line(a.x - cam, a.y, a.x - cam - a.vx / v * 15.0, a.y - a.vy / v * 15.0, 1.8)
+    }
+    for s in w.specks { if s.life > 0.0 { p.ink(s.color, night.pen.low(s.life * 2.0, 1.0)); p.dot(s.x - cam, s.y, s.size) } }
+}
+
+fn panel(mut w: War, mut p: night.pen.Pen, i: night.pen.In) {
+    p.fade(0.0, 376.0, night.pen.W, 64.0, 0x4A4F5A, 0x1C1E24)
+    p.ink(0xFFFFFF, 0.25)
+    p.rect(0.0, 376.0, night.pen.W, 1.5)
+    let me = w.sides[0]
+    for k in 1..5 {
+        let x = 10.0 + (k - 1).to_f32() * 92.0
+        let can = me.gold >= COST[k]
+        let over = i.over(x, 382.0, 86.0, 52.0)
+        p.ink(0x000000, 0.5)
+        p.pill(x, 383.0, 86.0, 53.0, 7.0)
+        p.fade(x + 1.0, 383.0, 84.0, 50.0, if can { if over { 0xFFD27A } else { 0xF2B33D } } else { 0x7C7F86 }, if can { 0xC9701A } else { 0x4B4E55 })
+        let u = Unit { kind: k.to_u32(), team: 0, struck: 1, x: 0.0, y: 0.0, hp: 1.0, cool: 0.0, walk: 0.0, load: 0.0, work: 0.0, dead: 0.0, sore: 0.0, face: 1.0, moving: 0.0 }
+        if k == 4 { stick_small(mut p, x + 19.0, 429.0) } else { stick(mut p, u, x + 18.0, 429.0, 0.0, 0.0) }
+        p.ink(0xFFFFFF, 1.0)
+        p.text(NAMES[k], x + 82.0, 398.0, 10.0, 2.0)
+        p.text("${COST[k].to_u32()}", x + 82.0, 413.0, 13.0, 2.0)
+        p.ink(0xFFFFFF, 0.7)
+        p.text("key $k", x + 82.0, 428.0, 9.0, 2.0)
+        let lined: u32 = 0
+        for q in 0..me.waiting.to_u64() { if me.queue[q] == k.to_u32() { lined += 1 } }
+        if lined > 0 {
+            p.ink(0xD7142A, 1.0)
+            p.dot(x + 80.0, 384.0, 8.5)
+            p.ink(0xFFFFFF, 1.0)
+            p.text("$lined", x + 80.0, 388.0, 11.0, 1.0)
+        }
+        if me.waiting > 0 && me.queue[0] == k.to_u32() { p.ink(0xFFFFFF, 0.9); p.rect(x + 2.0, 430.0, 82.0 * me.drill / DRILL[k], 3.0) }
+        let key = [0u32, night.pen.ONE, night.pen.TWO, night.pen.THREE, night.pen.FOUR][k]
+        if i.clicked(x, 382.0, 86.0, 52.0) || i.pressed(key) { p.sound(if order(mut w, 0, k.to_u32()) { 1.0 } else { 10.0 }) }
+    }
+    let words = [("RETREAT", 2u32, night.pen.Q, "Q"), ("DEFEND", 0u32, night.pen.S, "S"), ("ATTACK!", 1u32, night.pen.E, "E")]
+    for k in 0..3 {
+        let x = 386.0 + k.to_f32() * 110.0
+        let on = w.sides[0].order == words[k].1
+        p.ink(0x000000, 0.5)
+        p.pill(x, 383.0, 104.0, 53.0, 7.0)
+        p.fade(x + 1.0, 383.0, 102.0, 50.0, if on { 0xFF6A5E } else { 0x8A9099 }, if on { 0xA00F1C } else { 0x474B54 })
+        p.ink(0xFFFFFF, 1.0)
+        p.text(words[k].0, x + 52.0, 410.0, 14.0, 1.0)
+        p.ink(0xFFFFFF, 0.7)
+        p.text("key ${words[k].3}", x + 52.0, 426.0, 9.0, 1.0)
+        if i.clicked(x, 382.0, 104.0, 52.0) || i.pressed(words[k].2) { w.sides[0].order = words[k].1; p.sound(if k == 2 { 13.0 } else { 1.0 }) }
+    }
+    // Gold, both statues, and the whole field in small.
+    p.ink(0x000000, 0.45)
+    p.pill(8.0, 8.0, 104.0, 28.0, 8.0)
+    p.ink(0xF6C52E, 1.0)
+    p.dot(24.0, 22.0, 8.0)
+    p.ink(0xFFF3B0, 1.0)
+    p.dot(22.0, 20.0, 3.0)
+    p.ink(0xFFFFFF, 1.0)
+    p.text("${me.gold.to_u32()}", 40.0, 28.0, 17.0, 0.0)
+    p.ink(0x000000, 0.45)
+    p.pill(210.0, 8.0, 300.0, 28.0, 8.0)
+    for team in 0..2 {
+        let part = w.sides[team].hp / STATUE * 96.0
+        let x: f32 = if team == 0 { 216.0 } else { 408.0 }
+        p.ink(0x000000, 0.6)
+        p.rect(x, 14.0, 96.0, 6.0)
+        p.ink(if team == 0 { 0x4CC04A } else { 0xE8323E }, 1.0)
+        p.rect(if team == 0 { x } else { x + 96.0 - part }, 14.0, part, 6.0)
+    }
+    p.ink(0xFFFFFF, 1.0)
+    p.text("BATTLE ${w.battle + 1}", 360.0, 21.0, 11.0, 1.0)
+    p.ink(0xFFFFFF, 0.18)
+    p.rect(216.0, 24.0, 288.0, 8.0)
+    p.ink(0xFFFFFF, 0.35)
+    p.rect(216.0 + w.cam / LONG * 288.0, 24.0, night.pen.W / LONG * 288.0, 8.0)
+    for u in w.units {
+        if u.kind == 0 || u.dead > 0.0 { continue }
+        p.ink(if u.kind == 1 { 0xF6C52E } else if u.team == 0 { 0xFFFFFF } else { 0xFF3B47 }, 1.0)
+        p.dot(216.0 + u.x / LONG * 288.0, 28.0, if u.kind == 4 { 3.0 } else { 1.8 })
+    }
+    if i.keys & 65536 != 0 && i.over(210.0, 8.0, 300.0, 28.0) { w.cam = (i.mx - 216.0) / 288.0 * LONG - night.pen.W / 2.0 }
+    let help = if w.t < 9.0 { "Train miners first. Arrow keys look around." } else if w.sides[0].order == 0 && w.t > 45.0 && army(w, 0) >= 6 { "You have an army. Press E to attack!" } else { "" }
+    if !help.is_empty() {
+        p.ink(0x000000, 0.55)
+        p.pill(190.0, 44.0, 340.0, 24.0, 8.0)
+        p.ink(0xFFFFFF, 1.0)
+        p.text(help, 360.0, 60.0, 12.0, 1.0)
+    }
+}
+
+/// The giant for its button, where he would not fit.
+fn stick_small(mut p: night.pen.Pen, x: f32, y: f32) {
+    p.ink(0x17171C, 1.0)
+    p.line(x, y - 18.0, x - 6.0, y, 5.0)
+    p.line(x, y - 18.0, x + 6.0, y, 5.0)
+    p.line(x, y - 18.0, x, y - 31.0, 6.0)
+    p.dot(x, y - 38.0, 7.0)
+    p.line(x, y - 29.0, x + 10.0, y - 25.0, 4.5)
+    p.ink(0x5A3D22, 1.0)
+    p.line(x + 10.0, y - 23.0, x + 14.0, y - 40.0, 3.5)
+    p.ink(0x6E6A66, 1.0)
+    p.dot(x + 14.0, y - 41.0, 6.0)
+}
+
+@export("night_war_size") pub fn size() -> u32 { std.mem.size_of<War>().to_u32() }
+
+/// `battle` is the last one reached before.
+@export("night_war_new") pub fn open(mut w: War, seed: u32, battle: u32) {
+    w.seed = seed | 1
+    w.fallen = 0
+    begin(mut w, std.num.min(battle, BATTLES - 1))
+    w.phase = 0
+}
+
+@export("night_war") pub fn frame(mut w: War, mut p: night.pen.Pen, i: night.pen.In) {
+    p.clear()
+    let dt = night.pen.clamp(i.dt, 0.0, 0.05)
+    let party = i.party != 0
+    if i.demo != 0 {
+        if w.phase != 1 { let b = (w.battle + 1) % BATTLES; begin(mut w, b) }
+        if !party { step(mut w, mut p, dt, true) } else { w.t += dt }
+        // Look at the front.
+        let front = 0.0f32
+        for u in w.units { if u.kind > 1 && u.team == 0 && u.dead == 0.0 && u.x > front { front = u.x } }
+        let to = night.pen.clamp(front - 330.0, 0.0, LONG - night.pen.W)
+        w.cam += (to - w.cam) * night.pen.low(dt * 1.5, 1.0)
+        world(w, mut p, party)
+        return
+    }
+    if w.phase == 0 {
+        w.t += dt
+        w.cam = 60.0 + std.f32.sin(w.t * 0.15) * 40.0
+        world(w, mut p, party)
+        p.ink(0x000000, 0.25)
+        p.rect(0.0, 0.0, night.pen.W, night.pen.H)
+        p.title("STICK SIEGE", 360.0, 130.0, 72.0, 0xFFFFFF)
+        p.ink(0xFFFFFF, 1.0)
+        p.text("Dig gold. Train stickmen. Break the red statue.", 360.0, 168.0, 16.0, 1.0)
+        let label = if w.battle == 0 { "PLAY" } else { "BATTLE ${w.battle + 1}" }
+        if p.button(i, label, 280.0, 210.0, 160.0, 46.0, 0xD7142A) || i.pressed(night.pen.SPACE) { let b = w.battle; begin(mut w, b) }
+        if w.battle > 0 && p.button(i, "FROM THE START", 280.0, 268.0, 160.0, 34.0, 0x3A6EA5) { begin(mut w, 0) }
+        return
+    }
+    if w.phase == 1 {
+        let still = !party
+        if still { step(mut w, mut p, dt, false) } else { w.t += dt }
+        if i.held(night.pen.LEFT | night.pen.A) { w.cam -= 620.0 * dt }
+        if i.held(night.pen.RIGHT | night.pen.D) { w.cam += 620.0 * dt }
+        w.cam = night.pen.clamp(w.cam, 0.0, LONG - night.pen.W)
+        world(w, mut p, party)
+        panel(mut w, mut p, i)
+        w.cam = night.pen.clamp(w.cam, 0.0, LONG - night.pen.W)
+        if w.t < 3.0 { p.title(PLACES[w.battle.to_u64()], 360.0, 180.0, 44.0, 0xFFE27A) }
+        return
+    }
+    w.t += dt
+    w.since += dt
+    for k in 0..96 { if w.specks[k].life > 0.0 { let s = w.specks[k]; s.life -= dt * 0.6; s.vy += 420.0 * dt; s.x += s.vx * dt; s.y += s.vy * dt; w.specks[k] = s } }
+    let to = night.pen.clamp(home(if w.phase == 3 { 0 } else { 1 }) - 360.0, 0.0, LONG - night.pen.W)
+    w.cam += (to - w.cam) * night.pen.low(dt * 5.0, 1.0)
+    world(w, mut p, party)
+    if w.since < 1.2 { return }
+    p.ink(0x000000, 0.45)
+    p.rect(0.0, 0.0, night.pen.W, night.pen.H)
+    if w.phase == 3 {
+        p.title("THEY GOT US", 360.0, 150.0, 60.0, 0xFF5B66)
+        p.ink(0xFFFFFF, 1.0)
+        p.text("More miners early, more archers late.", 360.0, 186.0, 16.0, 1.0)
+        if p.button(i, "TRY AGAIN", 280.0, 226.0, 160.0, 46.0, 0xD7142A) || i.pressed(night.pen.SPACE) { let b = w.battle; begin(mut w, b) }
+    } else if w.phase == 2 {
+        p.title("STATUE DOWN!", 360.0, 150.0, 60.0, 0xFFE27A)
+        p.ink(0xFFFFFF, 1.0)
+        p.text("${BATTLES - 1 - w.battle} to go. Stickmen fallen so far: ${w.fallen}", 360.0, 186.0, 16.0, 1.0)
+        if p.button(i, "NEXT BATTLE", 280.0, 226.0, 160.0, 46.0, 0xD7142A) || i.pressed(night.pen.SPACE) { let b = w.battle + 1; begin(mut w, b) }
+    } else {
+        p.title("YOU WON THE WAR", 360.0, 150.0, 54.0, 0xFFE27A)
+        p.ink(0xFFFFFF, 1.0)
+        p.text("Five statues down. Stickmen fallen: ${w.fallen}", 360.0, 186.0, 16.0, 1.0)
+        if p.button(i, "ONCE MORE", 280.0, 226.0, 160.0, 46.0, 0xD7142A) { w.fallen = 0; begin(mut w, 0) }
+    }
+}

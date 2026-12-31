@@ -1,0 +1,307 @@
+/// JELLY VOLLEY: two jellies, one net, one keyboard. First to seven.
+namespace night.jelly
+
+const FLOOR: f32 = 376.0
+const NET: f32 = 360.0
+const NET_TOP: f32 = 306.0
+const JELLY: f32 = 48.0
+const BALL: f32 = 14.0
+const GOAL: u32 = 7
+
+@repr(C) @derive(Copy) pub struct Blob { x: f32, y: f32, vx: f32, vy: f32, points: u32, squash: f32 }
+@repr(C) @derive(Copy) pub struct Jelly {
+    pub phase: u32
+    /// 0 easy computer, 1 hard computer, 2 a friend.
+    pub mode: u32
+    seed: u32
+    t: f32
+    since: f32
+    bx: f32
+    by: f32
+    vx: f32
+    vy: f32
+    spin: f32
+    server: u32
+    touches: u32
+    last: u32
+    rally: u32
+    aim: f32
+    blobs: [Blob; 2]
+}
+
+fn serve(mut j: Jelly) {
+    j.phase = 1
+    j.since = 0.0
+    j.rally = 0
+    j.touches = 0
+    j.last = 2
+    j.bx = if j.server == 0 { 180.0 } else { 540.0 }
+    j.by = 170.0
+    j.vx = 0.0
+    j.vy = 0.0
+    for k in 0..2 { j.blobs[k].x = if k == 0 { 180.0 } else { 540.0 }; j.blobs[k].y = FLOOR; j.blobs[k].vx = 0.0; j.blobs[k].vy = 0.0 }
+}
+
+fn begin(mut j: Jelly, mode: u32) {
+    j.mode = mode
+    j.server = 0
+    j.blobs[0].points = 0
+    j.blobs[1].points = 0
+    serve(mut j)
+}
+
+/// Where the ball comes down to `y`, with the walls.
+fn landing(j: Jelly, y: f32) -> f32 {
+    let g: f32 = 760.0
+    let drop = night.pen.high(j.vy * j.vy + 2.0 * g * (y - j.by), 0.0)
+    let time = (-j.vy + std.f32.sqrt(drop)) / g
+    let x = j.bx + j.vx * time
+    if x < BALL { x = 2.0 * BALL - x }
+    if x > 720.0 - BALL { x = 2.0 * (720.0 - BALL) - x }
+    x
+}
+
+/// The computer's hands: -1 to 1 to walk, and whether to jump.
+fn think(mut j: Jelly, k: u64, hard: bool) -> (f32, bool) {
+    let me = j.blobs[k]
+    let dir: f32 = if k == 0 { 1.0 } else { -1.0 }
+    let mine = if k == 0 { j.bx < NET } else { j.bx > NET }
+    let x = landing(j, FLOOR - 50.0)
+    let coming = if k == 0 { x < NET + 10.0 } else { x > NET - 10.0 }
+    let rest: f32 = if k == 0 { 190.0 } else { 530.0 }
+    if j.phase != 1 || !(coming || mine) { return ((rest - me.x) / 40.0, false) }
+    // A little behind the ball, so that it flies over the net.
+    let slack: f32 = if hard { 86.0 } else { 70.0 }
+    // The easy one misjudges about one ball in eight.
+    let to = if !hard && j.aim > 0.88 { x - dir * 84.0 } else { x - dir * (13.0 + (j.aim - 0.5) * slack) }
+    let near = std.f32.abs(j.bx - me.x) < 62.0 && j.by > FLOOR - 190.0 && j.by < FLOOR - 60.0 && j.vy > -80.0
+    ((to - me.x) / if hard { 10.0 } else { 26.0 }, near && j.aim > if hard { 0.15 } else { 0.45 })
+}
+
+fn move_blob(mut j: Jelly, k: u64, walk: f32, jump: bool, dt: f32) {
+    let b = j.blobs[k]
+    b.vx = night.pen.clamp(walk, -1.0, 1.0) * 310.0
+    if jump && b.y >= FLOOR { b.vy = -560.0; b.squash = -0.16 }
+    b.vy += 1500.0 * dt
+    b.x += b.vx * dt
+    b.y += b.vy * dt
+    if b.y > FLOOR { if b.vy > 200.0 { b.squash = 0.16 }; b.y = FLOOR; b.vy = 0.0 }
+    b.squash -= b.squash * night.pen.low(dt * 9.0, 1.0)
+    let a: f32 = if k == 0 { JELLY } else { NET + JELLY + 4.0 }
+    let z: f32 = if k == 0 { NET - JELLY - 4.0 } else { 720.0 - JELLY }
+    b.x = night.pen.clamp(b.x, a, z)
+    j.blobs[k] = b
+}
+
+fn ball(mut j: Jelly, mut p: night.pen.Pen, dt: f32) {
+    if j.last == 2 && j.since < 0.7 { return }
+    j.vy += 760.0 * dt
+    j.bx += j.vx * dt
+    j.by += j.vy * dt
+    j.spin += j.vx * dt * 0.05
+    for k in 0..2 {
+        let b = j.blobs[k]
+        let dx = j.bx - b.x
+        let dy = j.by - b.y
+        let d = std.f32.sqrt(dx * dx + dy * dy)
+        if d >= JELLY + BALL || dy > 6.0 || d < 0.01 { continue }
+        let nx = dx / d
+        let ny = dy / d
+        j.bx = b.x + nx * (JELLY + BALL)
+        j.by = b.y + ny * (JELLY + BALL)
+        let rel = (j.vx - b.vx) * nx + (j.vy - b.vy) * ny
+        if rel < 0.0 {
+            j.vx = j.vx - 1.9 * rel * nx + b.vx * 0.15
+            j.vy = j.vy - 1.9 * rel * ny
+            // A head is never quite flat, or a ball could bounce on it for ever.
+            j.vx += (night.pen.luck(mut j.seed) - 0.5) * 70.0
+            // Never so weak that it dies on a head.
+            if j.vy > -330.0 && ny < -0.4 { j.vy = -330.0 }
+            let v = std.f32.sqrt(j.vx * j.vx + j.vy * j.vy)
+            if v > 680.0 { j.vx *= 680.0 / v; j.vy *= 680.0 / v }
+            j.blobs[k].squash = 0.13
+            if j.last != k.to_u32() { j.rally += 1 }
+            j.last = k.to_u32()
+            j.aim = night.pen.luck(mut j.seed)
+            p.sound(8.0)
+        }
+    }
+    if j.bx < BALL { j.bx = BALL; j.vx = std.f32.abs(j.vx) * 0.95; p.sound(1.0) }
+    if j.bx > 720.0 - BALL { j.bx = 720.0 - BALL; j.vx = -std.f32.abs(j.vx) * 0.95; p.sound(1.0) }
+    // The net: its sides push out, its round top throws up.
+    if j.by > NET_TOP {
+        if std.f32.abs(j.bx - NET) < BALL + 5.0 { let right = j.bx > NET; j.bx = if right { NET + BALL + 5.0 } else { NET - BALL - 5.0 }; j.vx = std.f32.abs(j.vx) * 0.8 * if right { 1.0 } else { -1.0 } }
+    } else {
+        let dx = j.bx - NET
+        let dy = j.by - NET_TOP
+        let d = std.f32.sqrt(dx * dx + dy * dy)
+        if d < BALL + 5.0 && d > 0.01 {
+            let nx = dx / d
+            let ny = dy / d
+            let rel = j.vx * nx + j.vy * ny
+            j.bx = NET + nx * (BALL + 5.0)
+            j.by = NET_TOP + ny * (BALL + 5.0)
+            if rel < 0.0 { j.vx -= 1.8 * rel * nx; j.vy -= 1.8 * rel * ny; if std.f32.abs(j.vx) < 20.0 { j.vx = if night.pen.luck(mut j.seed) < 0.5 { 60.0 } else { -60.0 } } }
+        }
+    }
+    if j.by > FLOOR - BALL {
+        j.by = FLOOR - BALL
+        let winner: u64 = if j.bx < NET { 1 } else { 0 }
+        j.blobs[winner].points += 1
+        j.server = winner.to_u32()
+        j.phase = if j.blobs[winner].points >= GOAL { 3 } else { 2 }
+        j.since = 0.0
+        p.sound(if j.phase == 3 { 11.0 } else { 14.0 })
+    }
+}
+
+fn hands(j: Jelly, i: night.pen.In, k: u64) -> (f32, bool) {
+    let alone = j.mode < 2
+    let l = if k == 0 { night.pen.A | if alone { night.pen.LEFT } else { 0 } } else { night.pen.LEFT }
+    let r = if k == 0 { night.pen.D | if alone { night.pen.RIGHT } else { 0 } } else { night.pen.RIGHT }
+    let u = if k == 0 { night.pen.WW | if alone { night.pen.UP | night.pen.SPACE } else { 0 } } else { night.pen.UP }
+    ((if i.held(r) { 1.0f32 } else { 0.0 }) - if i.held(l) { 1.0 } else { 0.0 }, i.held(u))
+}
+
+fn step(mut j: Jelly, mut p: night.pen.Pen, i: night.pen.In, dt: f32, demo: bool) {
+    j.since += dt
+    for k in 0..2 {
+        let h = if demo || (k == 1 && j.mode < 2) { let hard = j.mode == 1; think(mut j, k, hard) } else { hands(j, i, k) }
+        move_blob(mut j, k, h.0, h.1, dt)
+    }
+    if j.phase == 1 { ball(mut j, mut p, dt) } else if j.phase == 2 && j.since > 1.1 { serve(mut j) }
+}
+
+fn draw_blob(j: Jelly, mut p: night.pen.Pen, k: u64, party: bool) {
+    let b = j.blobs[k]
+    let hop = if party || (j.phase == 3 && b.points >= GOAL) { std.f32.abs(std.f32.sin(j.t * 6.0 + k.to_f32())) * 26.0 } else { 0.0 }
+    let y = b.y - hop
+    let r = JELLY * (1.0 + b.squash * 0.5)
+    p.ink(0x000000, 0.18)
+    p.pill(b.x - JELLY * 0.9, FLOOR - 3.0, JELLY * 1.8, 9.0, 4.0)
+    p.ink(if k == 0 { 0x8E1020 } else { 0x1D5A2A }, 1.0)
+    p.dome(b.x, y, r + 2.5)
+    p.ink(if k == 0 { 0xE8323E } else { 0x4CC04A }, 1.0)
+    p.dome(b.x, y - 1.5, r - 1.0)
+    p.ink(0xFFFFFF, 0.28)
+    p.turn(b.x - 16.0, y - 32.0, -0.55)
+    p.pill(b.x - 28.0, y - 36.0, 25.0, 7.0, 3.5)
+    p.pop()
+    let ex = b.x + if k == 0 { 19.0 } else { -19.0 }
+    let ey = y - 26.0
+    let dx = j.bx - ex
+    let dy = j.by - ey
+    let d = std.f32.sqrt(dx * dx + dy * dy) + 0.01
+    p.ink(0xFFFFFF, 1.0)
+    p.dot(ex, ey, 9.5)
+    p.ink(0x15151A, 1.0)
+    p.dot(ex + dx / d * 4.5, ey + dy / d * 4.5, 4.6)
+    p.ink(0x15151A, 0.7)
+    let mx = b.x + if k == 0 { 24.0 } else { -24.0 }
+    p.line(mx - 6.0, y - 11.0, mx + 6.0, y - 11.0 - if j.phase == 2 && j.server == k.to_u32() { 4.0 } else { 0.0 }, 2.4)
+}
+
+fn beach(j: Jelly, mut p: night.pen.Pen, party: bool) {
+    p.fade(0.0, 0.0, night.pen.W, 280.0, 0x14255C, 0xE0688A)
+    p.ink(0xFFF1C4, 1.0)
+    p.dot(360.0, 250.0, 58.0)
+    p.fade(0.0, 250.0, night.pen.W, 70.0, 0x2C4A8C, 0x1C6E9C)
+    p.ink(0xFFF1C4, 0.5)
+    for k in 0..9 { let y = 256.0 + k.to_f32() * 7.0; let w = 80.0 - k.to_f32() * 5.0 + std.f32.sin(j.t * 2.0 + k.to_f32() * 1.7) * 14.0; p.rect(360.0 - w / 2.0, y, w, 2.5) }
+    p.fade(0.0, 318.0, night.pen.W, 122.0, 0xF2D08F, 0xC7955A)
+    for side in [40.0f32, 684.0] {
+        let f: f32 = if side < 360.0 { 1.0 } else { -1.0 }
+        p.ink(0x2B1B2E, 1.0)
+        for k in 0..6 { let a = k.to_f32() * 26.0; p.line(side + f * std.f32.sin(a * 0.012) * 26.0, 326.0 - a, side + f * std.f32.sin((a + 26.0) * 0.012) * 26.0, 300.0 - a, 9.0 - k.to_f32()) }
+        let tx = side + f * 25.0
+        let sway = std.f32.sin(j.t * 1.3 + side) * 4.0
+        for q in [(-58.0f32, 18.0f32), (-44.0, -20.0), (8.0, -34.0), (50.0, -14.0), (58.0, 24.0)] { p.tri(tx - 4.0, 168.0, tx + 5.0, 176.0, tx + q.0, 172.0 + q.1 + sway) }
+    }
+    p.ink(0x000000, 0.1)
+    p.rect(0.0, FLOOR, night.pen.W, 2.0)
+    p.ink(0x3B2A1A, 1.0)
+    p.line(NET, NET_TOP, NET, FLOOR + 4.0, 10.0)
+    p.ink(0xFFFFFF, 1.0)
+    p.line(NET, NET_TOP, NET, FLOOR + 2.0, 6.0)
+    p.ink(0xD7142A, 1.0)
+    for k in 0..4 { p.rect(NET - 3.0, NET_TOP + 4.0 + k.to_f32() * 18.0, 6.0, 8.0) }
+    draw_blob(j, mut p, 0, party)
+    draw_blob(j, mut p, 1, party)
+    p.ink(0x000000, 0.2)
+    p.pill(j.bx - 12.0, FLOOR - 2.0, 24.0, 6.0, 3.0)
+    p.ink(0x15151A, 1.0)
+    p.dot(j.bx, j.by, BALL + 1.5)
+    p.ink(0xFFFFFF, 1.0)
+    p.dot(j.bx, j.by, BALL - 0.5)
+    p.turn(j.bx, j.by, j.spin)
+    p.ink(0xF6C52E, 1.0)
+    p.tri(j.bx, j.by, j.bx + 12.0, j.by - 5.0, j.bx + 12.0, j.by + 5.0)
+    p.ink(0xD7142A, 1.0)
+    p.tri(j.bx, j.by, j.bx - 10.0, j.by - 8.0, j.bx - 1.0, j.by - 13.0)
+    p.ink(0x3A6EA5, 1.0)
+    p.tri(j.bx, j.by, j.bx - 10.0, j.by + 8.0, j.bx - 1.0, j.by + 13.0)
+    p.pop()
+    if j.by < -BALL { p.ink(0xFFFFFF, 0.9); p.tri(j.bx, 6.0, j.bx - 8.0, 18.0, j.bx + 8.0, 18.0) }
+}
+
+@export("night_jelly_size") pub fn size() -> u32 { std.mem.size_of<Jelly>().to_u32() }
+
+@export("night_jelly_new") pub fn open(mut j: Jelly, seed: u32) {
+    j.seed = seed | 1
+    j.mode = 0
+    j.aim = 0.5
+    j.t = 0.0
+    j.spin = 0.0
+    begin(mut j, 1)
+    j.phase = 0
+}
+
+@export("night_jelly") pub fn frame(mut j: Jelly, mut p: night.pen.Pen, i: night.pen.In) {
+    p.clear()
+    let dt = night.pen.clamp(i.dt, 0.0, 0.04)
+    let party = i.party != 0
+    j.t += dt
+    if i.demo != 0 {
+        if j.phase == 0 || j.phase == 3 { begin(mut j, 1) }
+        if !party { step(mut j, mut p, i, dt, true) }
+        beach(j, mut p, party)
+        return
+    }
+    if j.phase == 0 {
+        beach(j, mut p, party)
+        p.ink(0x000000, 0.28)
+        p.rect(0.0, 0.0, night.pen.W, night.pen.H)
+        p.title("JELLY VOLLEY", 360.0, 116.0, 68.0, 0xFFFFFF)
+        p.ink(0xFFFFFF, 1.0)
+        p.text("First to seven. Jump under the ball.", 360.0, 150.0, 16.0, 1.0)
+        if p.button(i, "2 PLAYERS, 1 KEYBOARD", 250.0, 180.0, 220.0, 44.0, 0xD7142A) || i.pressed(night.pen.TWO) { begin(mut j, 2) }
+        if p.button(i, "ALONE, EASY", 250.0, 236.0, 220.0, 36.0, 0x2E8B3A) || i.pressed(night.pen.SPACE) { begin(mut j, 0) }
+        if p.button(i, "ALONE, HARD", 250.0, 282.0, 220.0, 36.0, 0x3A6EA5) { begin(mut j, 1) }
+        return
+    }
+    if !party { step(mut j, mut p, i, dt, false) }
+    beach(j, mut p, party)
+    for k in 0..2 {
+        for n in 0u32..GOAL {
+            let x = if k == 0 { 26.0 + n.to_f32() * 24.0 } else { 694.0 - n.to_f32() * 24.0 }
+            p.ink(0x15151A, 0.6)
+            p.dot(x, 24.0, 9.0)
+            p.ink(if n < j.blobs[k].points { if k == 0 { 0xE8323E } else { 0x4CC04A } } else { 0xFFFFFF }, if n < j.blobs[k].points { 1.0 } else { 0.18 })
+            p.dot(x, 24.0, 7.0)
+        }
+    }
+    if j.rally > 3 { p.ink(0xFFFFFF, 0.85); p.text("RALLY ${j.rally}", 360.0, 30.0, 15.0, 1.0) }
+    if j.phase == 1 && j.t < 9.0 {
+        p.ink(0xFFFFFF, 0.9)
+        p.text(if j.mode == 2 { "A  W  D" } else { "ARROWS or A W D" }, 180.0, 414.0, 14.0, 1.0)
+        if j.mode == 2 { p.text("ARROWS", 540.0, 414.0, 14.0, 1.0) }
+    }
+    if j.phase == 3 {
+        let red = j.blobs[0].points >= GOAL
+        p.ink(0x000000, 0.4)
+        p.rect(0.0, 0.0, night.pen.W, night.pen.H)
+        p.title(if j.mode == 2 { if red { "RED WINS" } else { "GREEN WINS" } } else if red { "YOU WIN" } else { "GREEN WINS" }, 360.0, 140.0, 62.0, 0xFFE27A)
+        if p.button(i, "REMATCH", 280.0, 180.0, 160.0, 46.0, 0xD7142A) || (j.since > 0.6 && i.pressed(night.pen.SPACE)) { let m = j.mode; begin(mut j, m) }
+        if p.button(i, "MENU", 280.0, 238.0, 160.0, 34.0, 0x3A6EA5) { j.phase = 0 }
+    }
+}

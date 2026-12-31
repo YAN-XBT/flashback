@@ -1,0 +1,330 @@
+/// SQUARE'S BAD DAY: walk a square past dots that never stop. Ten levels, every death is counted.
+/// Where a dot is depends only on the level and the time, so a program can prove that each level can be done.
+namespace night.square
+
+const TILE: f32 = 32.0
+const EDGE: f32 = 40.0
+const TOP: f32 = 46.0
+const COLS: u64 = 20
+const ROWS: u64 = 12
+const HALF: f32 = 9.0
+const DOT: f32 = 8.0
+const PACE: f32 = 124.0
+pub const LEVELS: u32 = 10
+
+/// Level, what it is (1 floor, 2 start, 3 end), x, y, width, height, in tiles. Later ones lie on top.
+const AREAS: [[u32; 6]; 38] = [
+    [0, 2, 0, 3, 3, 6], [0, 1, 3, 3, 14, 6], [0, 3, 17, 3, 3, 6]
+    [1, 2, 0, 2, 3, 3], [1, 1, 3, 2, 14, 8], [1, 3, 17, 7, 3, 3]
+    [2, 2, 0, 5, 3, 2], [2, 1, 3, 1, 14, 10], [2, 3, 17, 5, 3, 2]
+    [3, 1, 0, 1, 18, 2], [3, 1, 16, 3, 2, 2], [3, 1, 2, 5, 18, 2], [3, 1, 2, 7, 2, 2], [3, 1, 2, 9, 18, 2], [3, 2, 0, 1, 2, 2], [3, 3, 18, 9, 2, 2]
+    [4, 1, 2, 1, 16, 10], [4, 2, 0, 1, 2, 2], [4, 3, 18, 9, 2, 2]
+    [5, 2, 0, 4, 3, 4], [5, 1, 3, 4, 14, 4], [5, 3, 17, 4, 3, 4]
+    [6, 1, 3, 1, 14, 10], [6, 2, 9, 5, 2, 2], [6, 3, 0, 1, 3, 2]
+    [7, 2, 0, 0, 3, 2], [7, 1, 3, 0, 14, 12], [7, 3, 17, 10, 3, 2]
+    [8, 2, 0, 5, 2, 2], [8, 1, 2, 3, 16, 6], [8, 3, 18, 5, 2, 2], [8, 1, 9, 2, 2, 1], [8, 1, 9, 9, 2, 1]
+    [9, 1, 2, 1, 16, 10], [9, 2, 0, 5, 2, 2], [9, 3, 18, 5, 2, 2], [9, 1, 9, 0, 2, 1], [9, 1, 9, 11, 2, 1]
+]
+/// Level, x, y.
+const COINS: [[f32; 3]; 27] = [
+    [1.0, 15.5, 2.5], [1.0, 4.5, 9.5]
+    [2.0, 10.0, 1.6], [2.0, 10.0, 10.4]
+    [3.0, 19.0, 6.0]
+    [4.0, 3.0, 10.0], [4.0, 17.0, 2.0], [4.0, 10.0, 6.0]
+    [5.0, 10.0, 4.6], [5.0, 10.0, 7.4]
+    [6.0, 3.6, 10.4], [6.0, 16.4, 1.6], [6.0, 16.4, 10.4]
+    [7.0, 6.0, 6.0], [7.0, 13.0, 2.0], [7.0, 13.0, 10.0], [7.0, 3.6, 11.4]
+    [8.0, 10.0, 2.5], [8.0, 10.0, 9.5], [8.0, 17.4, 3.6]
+    [9.0, 10.0, 0.5], [9.0, 10.0, 11.5], [9.0, 10.0, 3.2], [9.0, 12.8, 6.0], [9.0, 10.0, 8.8], [9.0, 7.2, 6.0], [9.0, 17.4, 1.6]
+]
+const NAMES: [str; 10] = ["GOOD MORNING", "RUSH HOUR", "THE FAN", "SNAKE STREET", "TWO FANS", "THREE METRES OF DOORS", "THE BELT", "COFFEE BREAK", "MONDAY", "ONE MORE NIGHT"]
+const SIGHS: [str; 8] = ["Ouch.", "So close.", "That one saw you.", "Again.", "It was the lag.", "Nobody saw that.", "Deep breath.", "One more try."]
+
+@repr(C) @derive(Copy) pub struct Square {
+    pub phase: u32
+    pub level: u32
+    pub deaths: u32
+    seed: u32
+    t: f32
+    x: f32
+    y: f32
+    got: u32
+    gone: f32
+    dx: f32
+    dy: f32
+    note: f32
+    grid: [u32; 240]
+}
+
+/// How many dots a level has.
+fn many(level: u32) -> u64 { [7u64, 8, 21, 21, 26, 12, 32, 24, 12, 25][level.to_u64()] }
+
+fn wave(a: f32, b: f32, t: f32) -> f32 {
+    let k = t - std.f32.floor(t)
+    let m = if k < 0.5 { k * 2.0 } else { 2.0 - k * 2.0 }
+    let soft = m * m * (3.0 - 2.0 * m)
+    a + (b - a) * (soft * 0.4 + m * 0.6)
+}
+
+fn around(x: f32, y: f32, r: f32, a: f32) -> (f32, f32) { (x + r * std.f32.cos(a), y + r * std.f32.sin(a)) }
+
+/// Along the sides of a box, `k` from 0 to 1.
+fn belt(x: f32, y: f32, w: f32, h: f32, k0: f32) -> (f32, f32) {
+    let k = (k0 - std.f32.floor(k0)) * 2.0 * (w + h)
+    if k < w { (x + k, y) } else if k < w + h { (x + w, y + k - w) } else if k < 2.0 * w + h { (x + w - (k - w - h), y + h) } else { (x, y + h - (k - 2.0 * w - h)) }
+}
+
+/// Where dot `n` is, in tiles.
+fn place(level: u32, n: u64, t: f32) -> (f32, f32) {
+    let k = n.to_f32()
+    let odd = if n % 2 == 0 { 0.0f32 } else { 0.5 }
+    match level {
+        0 => (4.0 + k * 2.0, wave(3.4, 8.6, t / 2.4 + odd))
+        1 => (wave(3.4, 16.6, t / 4.2 + k * 0.29), 2.5 + k)
+        2 => if n == 20 { (10.0f32, 6.0f32) } else { around(10.0, 6.0, 0.95 * ((n / 4).to_f32() + 1.0), t * 1.05 + (n % 4).to_f32() * 1.5708) }
+        3 => {
+            let row = n / 7
+            let c = (n % 7).to_f32()
+            let y = 1.0 + row.to_f32() * 4.0
+            (if row == 1 { 15.0 - c * 1.75 } else { 3.6 + c * 1.9 }, wave(y + 0.35, y + 1.65, t / 1.5 + odd))
+        }
+        4 => {
+            let right = n >= 13
+            let m = if right { n - 13 } else { n }
+            let cx: f32 = if right { 13.6 } else { 6.4 }
+            if m == 12 { (cx, 6.0f32) } else { around(cx, 6.0, 1.05 * ((m / 3).to_f32() + 1.0), (if right { -1.25f32 } else { 1.25 }) * t + (m % 3).to_f32() * 2.0944) }
+        }
+        5 => {
+            let c = (n / 2).to_f32()
+            let top = n % 2 == 0
+            (4.4 + c * 2.25, wave(if top { 4.3 } else { 7.7 }, 6.0, t / 1.7 + c * 0.21))
+        }
+        6 => if n < 16 { belt(5.0, 3.0, 10.0, 6.0, t / 9.0 + k / 16.0) } else { belt(4.0, 2.0, 12.0, 8.0, 1.0 - (t / 13.0 - std.f32.floor(t / 13.0)) + (k - 16.0) / 16.0) }
+        7 => {
+            let c = n / 2
+            let way = if c % 2 == 0 { 1.0f32 } else { -1.0 }
+            around(4.9 + (c % 4).to_f32() * 3.4, 2.0 + (c / 4).to_f32() * 4.0, 1.35, way * t * 2.3 + odd * 6.2832)
+        }
+        8 => if n < 6 { (wave(2.4, 17.6, t / 5.0 + k * 0.37), 3.5 + k) } else { (4.0 + (k - 6.0) * 2.4, wave(3.4, 8.6, t / 2.6 + odd)) }
+        _ => if n < 12 { around(10.0, 6.0, 4.55, -t * 0.42 + k * 0.5236) } else if n < 17 { around(10.0, 6.0, 0.9 * (k - 11.0) - 0.2, t * 0.9) } else if n < 20 { around(10.0, 6.0, 0.9 * (k - 16.0) - 0.2, t * 0.3 + 2.0) } else if n == 20 { (10.0f32, 6.0f32) } else { (if n < 23 { wave(3.0, 4.8, t / 2.2 + odd) } else { wave(17.0, 15.2, t / 2.2 + odd) }, if n % 2 == 0 { 3.0f32 } else { 9.0 }) }
+    }
+}
+
+/// Fills the grid and puts the square at the start.
+fn begin(mut s: Square, level: u32) {
+    s.phase = 1
+    s.level = level
+    s.t = 0.0
+    s.got = 0
+    s.gone = 0.0
+    s.note = 0.0
+    for i in 0..COLS * ROWS { s.grid[i] = 0 }
+    for a in AREAS {
+        if a[0] != level { continue }
+        for y in a[3]..a[3] + a[5] { for x in a[2]..a[2] + a[4] { s.grid[y.to_u64() * COLS + x.to_u64()] = a[1] } }
+    }
+    back(mut s)
+}
+
+fn back(mut s: Square) {
+    for a in AREAS { if a[0] == s.level && a[1] == 2 { s.x = (a[2].to_f32() + a[4].to_f32() / 2.0) * TILE; s.y = (a[3].to_f32() + a[5].to_f32() / 2.0) * TILE } }
+}
+
+fn ground(s: Square, x: f32, y: f32) -> u32 {
+    if x < 0.0 || y < 0.0 || x >= 640.0 || y >= 384.0 { return 0 }
+    s.grid[(y / TILE).to_u64() * COLS + (x / TILE).to_u64()]
+}
+
+fn free(s: Square, x: f32, y: f32) -> bool {
+    ground(s, x - HALF, y - HALF) != 0 && ground(s, x + HALF, y - HALF) != 0 && ground(s, x - HALF, y + HALF) != 0 && ground(s, x + HALF, y + HALF) != 0
+}
+
+/// Whether a dot touches a square standing here.
+fn touched(level: u32, x: f32, y: f32, t: f32) -> bool {
+    for n in 0..many(level) {
+        let d = place(level, n, t)
+        let ex = night.pen.high(std.f32.abs(d.0 * TILE - x) - HALF, 0.0)
+        let ey = night.pen.high(std.f32.abs(d.1 * TILE - y) - HALF, 0.0)
+        if ex * ex + ey * ey < DOT * DOT { return true }
+    }
+    false
+}
+
+fn wanted(level: u32) -> u32 {
+    let n: u32 = 0
+    for c in COINS { if c[0].to_u32() == level { n += 1 } }
+    n
+}
+
+fn held(got: u32) -> u32 {
+    let n: u32 = 0
+    for i in 0u32..32 { if got & (1u32 << i) != 0 { n += 1 } }
+    n
+}
+
+fn step(mut s: Square, mut p: night.pen.Pen, i: night.pen.In, dt: f32) {
+    s.t += dt
+    s.note += dt
+    if s.gone > 0.0 {
+        s.gone -= dt
+        if s.gone <= 0.0 { s.got = 0; back(mut s) }
+        return
+    }
+    let dx: f32 = (if i.held(night.pen.RIGHT | night.pen.D) { 1.0f32 } else { 0.0 }) - if i.held(night.pen.LEFT | night.pen.A) { 1.0 } else { 0.0 }
+    let dy: f32 = (if i.held(night.pen.DOWN | night.pen.S) { 1.0f32 } else { 0.0 }) - if i.held(night.pen.UP | night.pen.WW) { 1.0 } else { 0.0 }
+    s.dx = dx
+    s.dy = dy
+    let nx = s.x + dx * PACE * dt
+    if free(s, nx, s.y) { s.x = nx }
+    let ny = s.y + dy * PACE * dt
+    if free(s, s.x, ny) { s.y = ny }
+    let bit: u32 = 0
+    for c in COINS {
+        if c[0].to_u32() != s.level { continue }
+        if s.got & (1u32 << bit) == 0 && std.f32.abs(c[1] * TILE - s.x) < HALF + 7.0 && std.f32.abs(c[2] * TILE - s.y) < HALF + 7.0 { s.got |= 1u32 << bit; p.sound(3.0) }
+        bit += 1
+    }
+    if touched(s.level, s.x, s.y, s.t) { s.deaths += 1; s.gone = 0.55; s.note = 0.0; p.sound(5.0); return }
+    if ground(s, s.x, s.y) == 3 && held(s.got) == wanted(s.level) {
+        p.sound(11.0)
+        if s.level + 1 >= LEVELS { s.phase = 2 } else { let next = s.level + 1; begin(mut s, next) }
+    }
+}
+
+fn board(s: Square, mut p: night.pen.Pen, party: bool) {
+    p.fade(0.0, 0.0, night.pen.W, night.pen.H, 0xF08A3C, 0xC9483A)
+    p.ink(0xFFFFFF, 0.05)
+    for i in 0..12 { let x = i.to_f32() * 80.0 - (s.t * 12.0) % 80.0; p.line(x, 460.0, x + 200.0, -20.0, 22.0) }
+    p.ink(0x000000, 0.22)
+    for y in 0..ROWS { for x in 0..COLS { if s.grid[y * COLS + x] != 0 { p.rect(EDGE + x.to_f32() * TILE, TOP + y.to_f32() * TILE + 7.0, TILE, TILE) } } }
+    p.ink(0x2A1A1A, 1.0)
+    for y in 0..ROWS { for x in 0..COLS { if s.grid[y * COLS + x] != 0 { p.rect(EDGE + x.to_f32() * TILE - 3.0, TOP + y.to_f32() * TILE - 3.0, TILE + 6.0, TILE + 6.0) } } }
+    for y in 0..ROWS {
+        for x in 0..COLS {
+            let g = s.grid[y * COLS + x]
+            if g == 0 { continue }
+            p.ink(if g == 1 { if (x + y) % 2 == 0 { 0xFFF7E6 } else { 0xF7E6CB } } else if g == 2 { 0xA8DCA0 } else { 0x8FD0F0 }, 1.0)
+            p.rect(EDGE + x.to_f32() * TILE, TOP + y.to_f32() * TILE, TILE + 0.5, TILE + 0.5)
+        }
+    }
+    let bit: u32 = 0
+    for c in COINS {
+        if c[0].to_u32() != s.level { continue }
+        if s.got & (1u32 << bit) == 0 {
+            let x = EDGE + c[1] * TILE
+            let y = TOP + c[2] * TILE + std.f32.sin(s.t * 4.0 + c[1]) * 1.5
+            p.ink(0x2A1A1A, 1.0)
+            p.dot(x, y, 8.0)
+            p.ink(0xF6C52E, 1.0)
+            p.dot(x, y, 6.0)
+            p.ink(0xFFF3B0, 1.0)
+            p.dot(x - 1.5, y - 2.0, 2.0)
+        }
+        bit += 1
+    }
+    for n in 0..many(s.level) {
+        let d = place(s.level, n, s.t)
+        let x = EDGE + d.0 * TILE
+        let y = TOP + d.1 * TILE
+        p.ink(0x2A1A1A, 1.0)
+        p.dot(x, y, DOT + 1.0)
+        p.ink(if party { [0xF6C52Eu32, 0xD7142A, 0x4CC04A, 0x3A6EA5][n % 4] } else { 0x5B2A86 }, 1.0)
+        p.dot(x, y, DOT - 1.5)
+        p.ink(0xFFFFFF, 0.6)
+        p.dot(x - 2.0, y - 2.5, 2.0)
+    }
+}
+
+fn face(s: Square, mut p: night.pen.Pen) {
+    let x = EDGE + s.x
+    let y = TOP + s.y
+    if s.gone > 0.0 {
+        let k = (0.55 - s.gone) / 0.55
+        p.ink(0xF05A28, 1.0 - k)
+        for i in 0..8 {
+            let a = i.to_f32() * 0.785 + 0.3
+            let r = k * 34.0
+            p.rect(x + std.f32.cos(a) * r - 4.0, y + std.f32.sin(a) * r - 4.0, 8.0 * (1.0 - k * 0.5), 8.0 * (1.0 - k * 0.5))
+        }
+        return
+    }
+    p.ink(0x2A1A1A, 1.0)
+    p.rect(x - HALF - 1.5, y - HALF - 1.5, HALF * 2.0 + 3.0, HALF * 2.0 + 3.0)
+    p.ink(0xFF6A2B, 1.0)
+    p.rect(x - HALF + 0.5, y - HALF + 0.5, HALF * 2.0 - 1.0, HALF * 2.0 - 1.0)
+    p.ink(0xFFFFFF, 1.0)
+    p.dot(x - 3.6 + s.dx, y - 2.0 + s.dy, 2.8)
+    p.dot(x + 3.6 + s.dx, y - 2.0 + s.dy, 2.8)
+    p.ink(0x2A1A1A, 1.0)
+    p.dot(x - 3.6 + s.dx * 2.2, y - 2.0 + s.dy * 2.2, 1.4)
+    p.dot(x + 3.6 + s.dx * 2.2, y - 2.0 + s.dy * 2.2, 1.4)
+    p.line(x - 2.5, y + 5.0, x + 2.5, y + 5.0, 1.4)
+}
+
+@export("night_square_size") pub fn size() -> u32 { std.mem.size_of<Square>().to_u32() }
+
+@export("night_square_new") pub fn open(mut s: Square, seed: u32, level: u32, deaths: u32) {
+    s.seed = seed
+    s.deaths = deaths
+    begin(mut s, std.num.min(level, LEVELS - 1))
+    s.phase = 0
+}
+
+/// For the check that a level can be done: where every dot is at a time, in pixels of the board.
+@export("night_square_dots") pub fn dots(level: u32, t: f32, mut out: [f32]) -> u32 {
+    let n = many(level)
+    for i in 0..n { let d = place(level, i, t); out[i * 2] = d.0 * TILE; out[i * 2 + 1] = d.1 * TILE }
+    n.to_u32()
+}
+@export("night_square_coins") pub fn coins(level: u32, mut out: [f32]) -> u32 {
+    let n: u64 = 0
+    for c in COINS { if c[0].to_u32() == level { out[n * 2] = c[1] * TILE; out[n * 2 + 1] = c[2] * TILE; n += 1 } }
+    n.to_u32()
+}
+@export("night_square_free") pub fn walk(s: Square, x: f32, y: f32) -> u32 { if free(s, x, y) { ground(s, x, y) } else { 0 } }
+
+@export("night_square") pub fn frame(mut s: Square, mut p: night.pen.Pen, i: night.pen.In) {
+    p.clear()
+    let dt = night.pen.clamp(i.dt, 0.0, 0.05)
+    let party = i.party != 0
+    if i.demo != 0 {
+        s.t += dt
+        if s.t > 8.0 { let next = (s.level + 1) % LEVELS; begin(mut s, next) }
+        board(s, mut p, party)
+        face(s, mut p)
+        return
+    }
+    if s.phase == 0 {
+        s.t += dt
+        board(s, mut p, party)
+        p.ink(0x000000, 0.3)
+        p.rect(0.0, 0.0, night.pen.W, night.pen.H)
+        p.title("SQUARE'S BAD DAY", 360.0, 136.0, 60.0, 0xFFFFFF)
+        p.ink(0xFFFFFF, 1.0)
+        p.text("Get to the blue. Take every coin. Touch nothing else.", 360.0, 172.0, 16.0, 1.0)
+        if p.button(i, if s.level == 0 { "PLAY" } else { "LEVEL ${s.level + 1}" }, 280.0, 214.0, 160.0, 46.0, 0x5B2A86) || i.pressed(night.pen.SPACE) { let l = s.level; begin(mut s, l) }
+        if s.level > 0 && p.button(i, "FROM THE START", 280.0, 272.0, 160.0, 34.0, 0x3A6EA5) { s.deaths = 0; begin(mut s, 0) }
+        return
+    }
+    if s.phase == 1 && !party { step(mut s, mut p, i, dt) } else { s.t += dt }
+    board(s, mut p, party)
+    if s.phase == 2 {
+        p.ink(0x000000, 0.45)
+        p.rect(0.0, 0.0, night.pen.W, night.pen.H)
+        p.title("YOU MADE IT HOME", 360.0, 150.0, 54.0, 0xFFE27A)
+        p.ink(0xFFFFFF, 1.0)
+        p.text("Ten levels, ${s.deaths} deaths. Show someone.", 360.0, 186.0, 16.0, 1.0)
+        if p.button(i, "ONCE MORE", 280.0, 226.0, 160.0, 46.0, 0x5B2A86) { s.deaths = 0; begin(mut s, 0) }
+        return
+    }
+    face(s, mut p)
+    p.ink(0x2A1A1A, 1.0)
+    p.rect(0.0, 0.0, night.pen.W, 30.0)
+    p.ink(0xFFFFFF, 1.0)
+    p.text("LEVEL ${s.level + 1} OF $LEVELS", 14.0, 20.0, 13.0, 0.0)
+    p.text(NAMES[s.level.to_u64()], 360.0, 20.0, 13.0, 1.0)
+    p.text("DEATHS ${s.deaths}", 706.0, 20.0, 13.0, 2.0)
+    let need = wanted(s.level)
+    if need > 0 { p.ink(0xF6C52E, 1.0); p.text("${held(s.got)}/$need coins", 594.0, 20.0, 12.0, 2.0) }
+    if s.deaths > 0 && s.note < 1.4 && s.t > s.note { p.ink(0xFFFFFF, night.pen.low(2.8 - s.note * 2.0, 1.0)); p.text(SIGHS[(s.deaths % 8).to_u64()], 360.0, 434.0, 15.0, 1.0) }
+}
