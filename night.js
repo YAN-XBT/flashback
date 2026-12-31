@@ -2,8 +2,9 @@
 // hands over keys and clicks, and makes the sounds.
 'use strict';
 const $=id=>document.getElementById(id), W=720, H=440, body=document.body;
-const LIST=['siege','square','jelly'];
+const LIST=['ages','siege','square','jelly'];
 const GAMES={
+  ages:{name:'Cave to Chrome',what:'From clubs to mechs in one war. Kill, learn, evolve.',fn:'night_ages',keys:'<b>1</b><b>2</b><b>3</b> train &nbsp; <b>4</b> gun &nbsp; <b>Q</b> strike from above &nbsp; <b>E</b> evolve &nbsp; <b>←</b><b>→</b> look around',pads:[[['◀',1],['▶',2]]]},
   siege:{name:'Stick Siege',what:'Dig gold. Train stickmen. Break the red statue.',fn:'night_war',keys:'<b>1</b><b>2</b><b>3</b><b>4</b> train &nbsp; <b>Q</b> retreat <b>S</b> defend <b>E</b> attack &nbsp; <b>←</b><b>→</b> look around',pads:[[['◀',1],['▶',2]]]},
   square:{name:"Square's Bad Day",what:'Ten levels of dots that never stop. It counts your deaths.',fn:'night_square',keys:'<b>←</b><b>↑</b><b>↓</b><b>→</b> or <b>W</b><b>A</b><b>S</b><b>D</b>',pads:[[null,['▲',4],null,['◀',1],['▼',8],['▶',2]]]},
   jelly:{name:'Jelly Volley',what:'Two jellies, one net, one keyboard. Grab a friend.',fn:'night_jelly',keys:'red <b>A</b><b>W</b><b>D</b> &nbsp; green <b>←</b><b>↑</b><b>→</b> &nbsp; alone: either',pads:[[['◀',16],['▲',64],['▶',32]],[['◀',1],['▲',4],['▶',2]]]},
@@ -56,14 +57,41 @@ const SOUNDS={
   5:()=>tone(300,60,.25,'sawtooth',.05),6:()=>{noise(.18,320,.2);tone(120,40,.18,'triangle',.14)},7:()=>tone(440,660,.09),8:()=>tone(240,520,.13,'sine',.16),
   9:()=>noise(.05,1900,.04),10:()=>tone(160,120,.14),11:()=>[523,659,784,1047].forEach((f,i)=>tone(f,f,.18,'square',.05,i*.11)),12:()=>[392,330,262,196].forEach((f,i)=>tone(f,f*.97,.26,'square',.05,i*.18)),
   13:()=>{tone(196,196,.16,'sawtooth',.07);tone(294,294,.4,'sawtooth',.07,.15)},14:()=>{tone(880,440,.2);noise(.2,900,.05)},15:()=>{noise(.7,500+Math.random()*500,.16);noise(.5,2600,.03,.12)},16:()=>tone(80,900,.5,'sawtooth',.05),
+  17:()=>noise(.09,1300,.1),18:()=>tone(1500,300,.1,'square',.035),
 };
 function wakeEar(){if(!ear)try{ear=new(window.AudioContext||webkitAudioContext)()}catch{}if(ear?.state==='suspended')ear.resume()}
 function sound(id){if(quiet||!ear||ear.state!=='running')return;const t=performance.now();if(t-(heard[id]||-99)<45)return;heard[id]=t;SOUNDS[id]?.()}
+
+// ---- Music ----
+// The march of CAVE TO CHROME, our own tune. 69 is the A of 440 Hz; every age adds an instrument.
+const ROOTS=[38,34,41,36,43,38,34,33],MINOR=[1,0,0,0,1,1,0,0];
+const TUNE=['74 . 77 76 74 . 69 .','70 . 74 72 70 . 65 .','69 . 72 74 77 . 76 74','76 . 72 . 67 72 76 79','82 . 79 77 74 . 79 .','77 . 76 74 69 . 74 .','74 77 82 81 77 . 74 .','76 . 73 . 69 73 76 81'].map(x=>x.split(' '));
+const score={at:0,when:0,on:false},hz=n=>440*2**((n-69)/12);
+function music(age){
+  if(age<0||quiet||!ear||ear.state!=='running'){score.on=false;return}
+  const t=ear.currentTime;if(!score.on){score.on=true;score.at=0;score.when=t+.08}
+  if(score.when<t-.2)score.when=t+.03;
+  while(score.when<t+.14){sixteenth(score.at++,Math.max(score.when-t,0),age);score.when+=.1}
+}
+function sixteenth(n,w,age){
+  const s=n%16,bar=(n>>4)%8,round=(n>>7)%4,root=ROOTS[bar],third=MINOR[bar]?3:4;
+  // Skins first, a real drum kit from gunpowder on.
+  if(s%8===0||s===6||(s===14&&bar%2))tone(age<2?115:150,42,.17,'sine',.24,w);
+  if(s%8===4)age<2?tone(210,120,.13,'triangle',.13,w):noise(.13,1900,.12,w);
+  if(age>0&&s%2===0)noise(.03,8000,s%4===2?.04:.02,w);
+  if(bar===7&&s>11)age<2?tone(190-(s-12)*22,90,.12,'triangle',.14,w):noise(.09,1500,.1,w);
+  if([0,3,4,6,8,11,12,14].includes(s))tone(hz(root),hz(root),.13,age<1?'triangle':age<4?'square':'sawtooth',age<1?.13:.042,w);
+  if(age>1){const c=[0,third,7,12,7,third,12,7][s%8]+root+24;tone(hz(c),hz(c),.08,age>3?'sawtooth':'square',.013,w)}
+  const v=s%2?'.':TUNE[bar][s>>1];if(v==='.'||round===3)return;
+  const f=hz(+v),long=TUNE[bar][(s>>1)+1]==='.'?.34:.17;tone(f,f,long,age<1?'triangle':'square',age<1?.12:.034,w);
+  if(age>2)tone(f*1.006,f*1.006,long,'sawtooth',.02,w);if(age>0&&round===2)tone(f/2,f/2,long,'triangle',.07,w);
+}
 
 // ---- The games ----
 let e,pen,inp,party=0;const room=n=>{const p=e.blood_alloc(n,16)>>>0;if(!p)throw Error('no memory');new Uint8Array(e.memory.buffer,p,n).fill(0);return p};
 const u32=(p,n)=>new Uint32Array(e.memory.buffer,p,n),f32=(p,n)=>new Float32Array(e.memory.buffer,p,n),luck=()=>Math.random()*2**31|0;
 function fresh(id,p,demo){
+  if(id==='ages')e.night_ages_new(p,luck(),1);
   if(id==='siege')e.night_war_new(p,luck(),demo?0:store.get('battle',0));
   if(id==='square')e.night_square_new(p,luck(),demo?2:store.get('level',0),demo?0:store.get('deaths',0));
   if(id==='jelly')e.night_jelly_new(p,luck());
@@ -83,9 +111,11 @@ function loop(t){
     if(!now.ready)return;sharpen(screen);
     turn(pencil,now.id,now.p,{keys:keys|(mouse.down?65536:0),hit,mx:mouse.x,my:mouse.y,click:mouse.click,dt},screen.width);hit=0;mouse.click=0;
     const s=u32(now.p,3);
+    music(now.id==='ages'&&s[0]<2?s[1]:-1);
     if(now.id==='siege'&&s[1]!==now.kept){now.kept=s[1];store.set('battle',s[1])}
     if(now.id==='square'){const mark=s[1]+'/'+s[2];if(mark!==now.kept){now.kept=mark;store.set('level',s[1]);store.set('deaths',s[2])}}
   }else{
+    music(-1);
     const alive=!body.classList.contains('dead')&&!still,cover=Math.max(innerWidth,innerHeight*W/H);
     if(Math.abs(back.clientWidth-cover)>1){back.style.width=cover+'px';back.style.height=cover*H/W+'px'}sharpen(back);
     const id=LIST[shown];turn(brush,id,demos[id],{dt:alive?dt:0,demo:1},back.width);
@@ -99,7 +129,7 @@ async function load(){
   e=(await WebAssembly.instantiate(b,{env:{}})).instance.exports;e.__wasm_call_ctors?.();pen=room(e.night_pen_size());inp=room(32);
   for(const id of LIST){const p=demos[id]=room(e[GAMES[id].fn+'_size']());fresh(id,p,true);
     // Let each one play for a while, so that something is going on when it is first seen.
-    if(id==='siege')u32(p,2)[1]=1;const n=id==='siege'?1290:id==='jelly'?50:0;for(let i=0;i<n;i++){const u=u32(inp,8),f=f32(inp,8);u.fill(0);f[5]=.05;u[7]=1;e[GAMES[id].fn](p,pen,inp)}}
+    if(id==='siege')u32(p,2)[1]=1;const n={ages:1500,siege:1290,jelly:50}[id]||0;for(let i=0;i<n;i++){const u=u32(inp,8),f=f32(inp,8);u.fill(0);f[5]=.05;u[7]=1;e[GAMES[id].fn](p,pen,inp)}}
   try{const z=await new Response(new Blob([b]).stream().pipeThrough(new CompressionStream('gzip'))).arrayBuffer();$('weight').textContent=Math.ceil(z.byteLength/1024)+' KB'}catch{$('weight').textContent=Math.ceil(b.byteLength/1024)+' KB'}
 }
 const ready=load();ready.catch(x=>{console.error(x);$('wake').hidden=true;$('sad').textContent='This browser is missing something the games need. Try a newer one.'});
@@ -116,7 +146,7 @@ $('wake').onclick=async()=>{
 function heartbeat(){if(quiet||!ear||ear.state!=='running')return;tone(70,38,.16,'sine',.5);tone(58,34,.2,'sine',.4,.17)}
 
 // ---- Channels and games ----
-function channel(n,silent){shown=(n+3)%3;const g=GAMES[LIST[shown]];$('no').textContent='CH 0'+(shown+1);$('game').textContent=g.name;$('what').textContent=g.what;for(const b of document.querySelectorAll('[data-ch]'))b.setAttribute('aria-pressed',b.dataset.ch==shown);if(!silent){snow=still?0:performance.now()+220;if(!quiet&&ear?.state==='running')noise(.22,2400,.12)}}
+function channel(n,silent){shown=(n+LIST.length)%LIST.length;const g=GAMES[LIST[shown]];$('no').textContent='CH 0'+(shown+1);$('game').textContent=g.name;$('what').textContent=g.what;for(const b of document.querySelectorAll('[data-ch]'))b.setAttribute('aria-pressed',b.dataset.ch==shown);if(!silent){snow=still?0:performance.now()+220;if(!quiet&&ear?.state==='running')noise(.22,2400,.12)}}
 for(const b of document.querySelectorAll('[data-ch]'))b.onclick=()=>channel(+b.dataset.ch);
 $('play').onclick=()=>{location.hash=LIST[shown]};
 async function go(){
@@ -132,7 +162,7 @@ addEventListener('hashchange',go);addEventListener('popstate',go);$('leave').onc
 addEventListener('keydown',x=>{
   if(x.ctrlKey||x.metaKey||x.altKey)return;wakeEar();const on=document.activeElement?.tagName==='BUTTON';
   if(body.classList.contains('dead'))return;
-  if(!now){const n={ArrowLeft:shown-1,ArrowRight:shown+1,Digit1:0,Digit2:1,Digit3:2}[x.code];if(n!==undefined)channel(n);else if((x.code==='Enter'||x.code==='Space')&&!on){x.preventDefault();$('play').click()}return}
+  if(!now){const n={ArrowLeft:shown-1,ArrowRight:shown+1,Digit1:0,Digit2:1,Digit3:2,Digit4:3}[x.code];if(n!==undefined)channel(n);else if((x.code==='Enter'||x.code==='Space')&&!on){x.preventDefault();$('play').click()}return}
   if(x.code==='Escape'){home();return}
   const k=CODES[x.code];if(!k||(on&&k===256))return;
   x.preventDefault();if(!x.repeat)hit|=k;keys|=k;

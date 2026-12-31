@@ -83,6 +83,7 @@ button{font:inherit;color:inherit;cursor:pointer;border-radius:0}
  #dial{left:var(--pad);bottom:96px}#play{flex:1}#small{font-size:11px;bottom:34px;right:var(--pad)}
  #foot span{display:none}
 }
-@media (max-width:760px) and (orientation:portrait){.in #room{justify-content:flex-start}}
+#tilt{display:none;order:9;padding:10px var(--pad);color:#a8a3a0;font-size:17px;width:100%}
+@media (max-width:760px) and (orientation:portrait){#tilt{display:block}.in #room{justify-content:flex-start}}
 @media (max-height:470px) and (min-width:560px){#line,#what,#small{display:none}.in #pads{position:fixed;inset:auto 0 0;pointer-events:none;opacity:.75;justify-content:space-between}#pads button{pointer-events:auto}#foot{height:36px}#stage{width:min(100vw,calc((100vh - 36px) * 720 / 440))}}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
