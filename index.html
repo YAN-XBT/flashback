@@ -3,54 +3,34 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>ONE MORE NIGHT: three browser games like it's 2007</title>
-<meta name="description" content="Flash died on December 31, 2020. For one more night, here are three new games in the old spirit, written in Blood. Nothing to install.">
+<title>FLASHBACK: written in Blood</title>
+<meta name="description" content="Flash died. Blood brought it back. Three new browser games like it's 2007, written in the Blood language. Nothing to install.">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="preload" href="anton.ttf" as="font" type="font/ttf" crossorigin>
 <link rel="stylesheet" href="night.css">
 </head>
 <body class="dead">
+<div id="tube" aria-hidden="true"><canvas id="back" width="720" height="440"></canvas></div>
 
-<section id="grave">
-  <div id="plug">
-    <svg width="74" height="74" viewBox="0 0 74 74" aria-hidden="true"><path d="M12 24h14c-5-13 17-13 12 0h14v14c13-5 13 17 0 12v14H12V50c12 4 12-16 0-12z" fill="#9a9a9a"/><path d="M34 22l-6 12 9 5-7 13 6 14" fill="none" stroke="#e3e3e3" stroke-width="3"/></svg>
-    <p id="plugtext">This plugin is no longer supported.</p>
-    <button id="wake">Wake it up</button>
-    <div id="bar" hidden><i></i></div>
-  </div>
+<h1 id="name" aria-label="Flashback"><span aria-hidden="true">FLASHBACK</span><span id="fill" aria-hidden="true">FLASHBACK</span></h1>
+
+<div id="grave"><p id="sad">FLASH 1996 – 2020</p><button id="wake">GIVE IT BLOOD</button></div>
+
+<main id="home">
+  <p id="by">WRITTEN IN BLOOD</p>
+  <p id="line">Flash died. Blood brought it back.</p>
+  <div id="ch"><span id="no">CH 01</span><small><span id="clocklabel">midnight in</span> <b id="digits">00:00:00</b></small><button id="again" hidden>FIREWORKS</button></div>
+  <div id="now"><h2 id="game">Stick Siege</h2><p id="what"></p></div>
+  <div id="dial"><button data-ch="0" aria-label="Channel 1, Stick Siege">1</button><button data-ch="1" aria-label="Channel 2, Square's Bad Day">2</button><button data-ch="2" aria-label="Channel 3, Jelly Volley">3</button><button id="play">PLAY</button></div>
+  <p id="small">Three new games in the old spirit, <span id="weight">a few KB</span> together, every rule written in <a href="https://blood-lang.org">Blood</a>. No Flash inside, no cookies, no counters. Not affiliated with Adobe.</p>
+</main>
+
+<section id="room" aria-label="Game">
+  <div id="stage"><canvas id="screen" width="720" height="440" tabindex="0" aria-label="The game"></canvas></div>
+  <div id="pads"></div>
+  <div id="foot"><button id="leave">BACK</button><p id="keys"></p><span>WRITTEN IN BLOOD</span></div>
 </section>
-
-<div id="portal">
-  <header>
-    <a id="logo" href="#"><b>ONE MORE</b><b>NIGHT</b></a>
-    <p id="slogan">Flash died on December 31, 2020.<br>Tonight your browser is 2007 again.</p>
-    <div id="clock"><span id="clocklabel">your midnight in</span><strong id="digits">00:00:00</strong></div>
-  </header>
-  <nav>
-    <a href="#" data-tab="">All games</a><a href="#siege" data-tab="siege">Stick Siege</a><a href="#square" data-tab="square">Square's Bad Day</a><a href="#jelly" data-tab="jelly">Jelly Volley</a>
-    <button id="mute" aria-pressed="false">Sound: on</button>
-  </nav>
-
-  <main id="wall">
-    <a class="card big" href="#siege"><span class="shot"><canvas width="720" height="440" data-game="siege"></canvas></span><span class="name">Stick Siege</span><span class="what">Dig gold, train stickmen, break the red statue. Five battles.</span><span class="play">Play</span></a>
-    <a class="card" href="#square"><span class="shot"><canvas width="360" height="220" data-game="square"></canvas></span><span class="name">Square's Bad Day</span><span class="what">Ten levels of dots that never stop. It counts your deaths.</span><span class="play">Play</span></a>
-    <a class="card" href="#jelly"><span class="shot"><canvas width="360" height="220" data-game="jelly"></canvas></span><span class="name">Jelly Volley</span><span class="what">Two jellies, one net. Grab a friend, share the keyboard.</span><span class="play">Play</span></a>
-  </main>
-
-  <main id="room" hidden>
-    <h1 id="title"></h1>
-    <div id="stage"><canvas id="screen" width="720" height="440" tabindex="0" aria-label="The game"></canvas><div id="loading"><span>Loading</span><div><i></i></div><b>0%</b></div></div>
-    <div id="pads"></div>
-    <p id="keys"></p>
-    <p><a class="back" href="#">Back to all games</a></p>
-  </main>
-
-  <aside>
-    <section><h2>What is this?</h2><p>Three new games made the way they used to be: they open at once, you get them in ten seconds, and you say "one more try" at 2 am.</p><p>They are not the old games and not Flash. Every rule, stickman and dot is written from scratch in <a href="https://blood-lang.org">Blood</a>.</p></section>
-    <section><h2>How heavy is it?</h2><p>All three games together: <b id="weight">a few KB</b>. That is less than most photos on your phone.</p></section>
-    <section><h2>At midnight</h2><p id="tonight">Stay here until your clock says 00:00. Even the stickmen will stop fighting.</p><button id="again" hidden>Set off the fireworks</button></section>
-  </aside>
-  <footer>No cookies, no counters, no ads. Your progress stays in this browser. Not affiliated with Adobe or with any old game.</footer>
-</div>
+<button id="mute" aria-pressed="false">Sound: on</button>
 
 <canvas id="sky" aria-hidden="true"></canvas>
 <div id="year" aria-live="polite"></div>
