@@ -1,0 +1,812 @@
+/// THE LAST KEEP: one road, nine places for towers, a hero. Three maps of eight waves.
+namespace night.keep
+
+const MOST: u64 = 72
+const MEN: u64 = 32
+const MAPS: u32 = 3
+const WAVES: u32 = 8
+const LOW: f32 = 392.0
+const ROAD: [[[f32; 2]; 12]; 3] = [
+    [[-20.0, 110.0], [170.0, 110.0], [230.0, 190.0], [150.0, 290.0], [260.0, 350.0], [430.0, 330.0], [450.0, 200.0], [560.0, 130.0], [740.0, 150.0], [740.0, 150.0], [740.0, 150.0], [740.0, 150.0]],
+    [[360.0, -20.0], [360.0, 60.0], [160.0, 90.0], [100.0, 190.0], [230.0, 250.0], [420.0, 190.0], [610.0, 180.0], [640.0, 290.0], [460.0, 345.0], [230.0, 335.0], [-20.0, 350.0], [-20.0, 350.0]],
+    [[-20.0, 330.0], [130.0, 330.0], [170.0, 210.0], [70.0, 110.0], [230.0, 60.0], [330.0, 160.0], [290.0, 290.0], [430.0, 350.0], [560.0, 280.0], [470.0, 160.0], [590.0, 70.0], [740.0, 90.0]]]
+const CORNERS: [u64; 3] = [9, 11, 12]
+const SPOTS: [[[f32; 2]; 9]; 3] = [
+    [[275.0, 305.0], [165.0, 205.0], [255.0, 220.0], [365.0, 295.0], [525.0, 205.0], [405.0, 220.0], [100.0, 150.0], [480.0, 280.0], [615.0, 180.0]],
+    [[535.0, 275.0], [220.0, 195.0], [175.0, 270.0], [300.0, 270.0], [385.0, 300.0], [440.0, 235.0], [270.0, 120.0], [95.0, 300.0], [360.0, 105.0]],
+    [[205.0, 185.0], [475.0, 240.0], [110.0, 215.0], [570.0, 140.0], [265.0, 245.0], [395.0, 285.0], [365.0, 200.0], [570.0, 225.0], [190.0, 285.0]]]
+const PLACES: [str; 3] = ["MILL ROAD", "THE COLD PASS", "THE BURNT HILLS"]
+/// Grass, darker grass, the road, its edge.
+const LAND: [[u32; 4]; 3] = [[0x7DB04E, 0x6B9C42, 0xD9BC82, 0xA9874F], [0xDCE8F0, 0xC4D6E3, 0xA9A5A0, 0x7C7A7A], [0x5A4038, 0x4A332D, 0xA8703F, 0x6B4226]]
+
+/// Raider, wolf, brute, bat, shaman, ogre.
+const LIFE: [f32; 6] = [42.0, 30.0, 120.0, 46.0, 85.0, 700.0]
+const PACE: [f32; 6] = [40.0, 72.0, 31.0, 50.0, 34.0, 23.0]
+const ARMOR: [f32; 6] = [0.0, 0.0, 0.5, 0.0, 0.15, 0.25]
+const HURT: [f32; 6] = [5.0, 5.0, 11.0, 0.0, 6.0, 34.0]
+const PAYS: [f32; 6] = [6.0, 6.0, 12.0, 9.0, 15.0, 70.0]
+const TOLL: [i32; 6] = [1, 1, 1, 1, 1, 4]
+/// How many of each come in every wave.
+const COMING: [[[u32; 6]; 8]; 3] = [
+    [[8, 0, 0, 0, 0, 0], [13, 0, 0, 0, 0, 0], [8, 6, 0, 0, 0, 0], [10, 0, 4, 0, 0, 0], [8, 10, 3, 0, 0, 0], [6, 0, 6, 8, 0, 0], [16, 8, 6, 4, 0, 0], [12, 8, 8, 6, 0, 1]],
+    [[12, 0, 0, 0, 0, 0], [8, 8, 0, 0, 0, 0], [10, 0, 5, 0, 0, 0], [6, 0, 4, 10, 0, 0], [12, 0, 6, 0, 3, 0], [6, 16, 6, 6, 0, 0], [12, 4, 10, 6, 3, 1], [14, 10, 10, 10, 4, 2]],
+    [[14, 4, 0, 0, 0, 0], [10, 0, 6, 0, 0, 0], [8, 6, 4, 8, 2, 0], [16, 0, 8, 0, 4, 0], [6, 20, 6, 8, 0, 0], [10, 0, 12, 6, 5, 1], [16, 12, 10, 12, 4, 2], [16, 12, 14, 12, 6, 4]]]
+
+/// Archers, barracks, mages, cannon.
+const TITLES: [str; 4] = ["ARCHERS", "SOLDIERS", "MAGES", "CANNON"]
+const PRICE: [[f32; 3]; 4] = [[70.0, 90.0, 140.0], [70.0, 95.0, 150.0], [100.0, 140.0, 210.0], [120.0, 160.0, 240.0]]
+const SHOT: [[f32; 3]; 4] = [[9.0, 15.0, 25.0], [5.0, 9.0, 16.0], [24.0, 44.0, 78.0], [24.0, 44.0, 80.0]]
+const REST: [f32; 4] = [0.6, 1.0, 1.4, 2.5]
+const FAR: [f32; 4] = [135.0, 100.0, 125.0, 130.0]
+const GUARD: [f32; 3] = [55.0, 95.0, 165.0]
+
+@repr(C) @derive(Copy) pub struct Foe { on: u32, kind: u32, held: u32, d: f32, x: f32, y: f32, hp: f32, most: f32, side: f32, cool: f32, walk: f32, sore: f32, face: f32 }
+@repr(C) @derive(Copy) pub struct Tower { kind: u32, level: u32, cool: f32, spent: f32, gone: f32, turn: f32 }
+/// `of` is the place of the tower that sent him; 20 is the hero, 30 are helpers.
+@repr(C) @derive(Copy) pub struct Man { on: u32, of: u32, x: f32, y: f32, px: f32, py: f32, hp: f32, most: f32, hurt: f32, cool: f32, walk: f32, face: f32, moving: f32, left: f32 }
+@repr(C) @derive(Copy) pub struct Shot { on: u32, kind: u32, foe: u32, x: f32, y: f32, fx: f32, fy: f32, tx: f32, ty: f32, t: f32, time: f32, hurt: f32 }
+@repr(C) @derive(Copy) pub struct Speck { life: f32, x: f32, y: f32, vx: f32, vy: f32, size: f32, color: u32 }
+@repr(C) @derive(Copy) pub struct Keep {
+    pub phase: u32
+    pub map: u32
+    pub reached: u32
+    pub seed: u32
+    pub lives: i32
+    pub wave: u32
+    pub gold: f32
+    pub t: f32
+    since: f32
+    pause: f32
+    gap: f32
+    shake: f32
+    rain: f32
+    help: f32
+    fire: f32
+    fx: f32
+    fy: f32
+    back: f32
+    aim: u32
+    open: u32
+    next: u32
+    first: u32
+    coming: [u32; 6]
+    towers: [Tower; 9]
+    foes: [Foe; 72]
+    men: [Man; 32]
+    shots: [Shot; 48]
+    specks: [Speck; 128]
+}
+
+fn far(x: f32, y: f32, x2: f32, y2: f32) -> f32 { std.f32.sqrt((x - x2) * (x - x2) + (y - y2) * (y - y2)) }
+
+/// The point of the road `d` steps from its start, and whether the road ends before it.
+fn along(map: u64, d: f32) -> (f32, f32, bool) {
+    let left = d
+    for i in 1..CORNERS[map] {
+        let a = ROAD[map][i - 1]
+        let b = ROAD[map][i]
+        let long = far(a[0], a[1], b[0], b[1])
+        if left <= long { return (a[0] + (b[0] - a[0]) * left / long, a[1] + (b[1] - a[1]) * left / long, false) }
+        left -= long
+    }
+    let z = ROAD[map][CORNERS[map] - 1]
+    (z[0], z[1], true)
+}
+
+/// The nearest point of the road and how far it is.
+fn road(map: u64, x: f32, y: f32) -> (f32, f32, f32) {
+    let best = (0.0f32, 0.0f32, 9999.0f32)
+    for i in 1..CORNERS[map] {
+        let a = ROAD[map][i - 1]
+        let b = ROAD[map][i]
+        let wx = b[0] - a[0]
+        let wy = b[1] - a[1]
+        let k = night.pen.clamp(((x - a[0]) * wx + (y - a[1]) * wy) / (wx * wx + wy * wy), 0.0, 1.0)
+        let px = a[0] + wx * k
+        let py = a[1] + wy * k
+        let d = far(x, y, px, py)
+        if d < best.2 { best = (px, py, d) }
+    }
+    best
+}
+
+fn begin(mut k: Keep, map: u32) {
+    let m = map.to_u64()
+    k.phase = 1
+    k.map = map
+    k.lives = 20
+    k.wave = 0
+    k.gold = [260.0f32, 360.0, 540.0][m]
+    k.t = 0.0
+    k.since = 0.0
+    k.pause = 9999.0
+    k.gap = 0.0
+    k.shake = 0.0
+    k.rain = 0.0
+    k.help = 0.0
+    k.fire = 0.0
+    k.back = 0.0
+    k.aim = 0
+    k.open = 99
+    k.coming = [0; 6]
+    for i in 0..9 { k.towers[i] = Tower { kind: 9, level: 0, cool: 0.0, spent: 0.0, gone: 0.0, turn: 0.0 } }
+    for i in 0..MOST { k.foes[i].on = 0 }
+    for i in 0..MEN { k.men[i].on = 0 }
+    for i in 0..48 { k.shots[i].on = 0 }
+    for i in 0..128 { k.specks[i].life = 0.0 }
+    let p = along(m, [420.0f32, 520.0, 500.0][m])
+    k.men[0] = Man { on: 1, of: 20, x: p.0, y: p.1, px: p.0, py: p.1, hp: 260.0, most: 260.0, hurt: 17.0, cool: 0.0, walk: 0.0, face: 1.0, moving: 0.0, left: 0.0 }
+}
+
+fn puff(mut k: Keep, x: f32, y: f32, n: u64, color: u32, force: f32) {
+    for _i in 0..n {
+        let q = k.next.to_u64() % 128
+        k.next = (k.next + 1) % 128
+        let a = night.pen.luck(mut k.seed) * 6.28
+        let f = force * (0.3 + night.pen.luck(mut k.seed))
+        k.specks[q] = Speck { life: 0.35 + night.pen.luck(mut k.seed) * 0.35, x, y, vx: std.f32.cos(a) * f, vy: std.f32.sin(a) * f * 0.7 - force * 0.5, size: 1.2 + night.pen.luck(mut k.seed) * 2.2, color }
+    }
+}
+
+/// `magic` goes through armour.
+fn strike(mut k: Keep, mut p: night.pen.Pen, i: u64, much: f32, magic: bool) {
+    let f = k.foes[i]
+    if f.on == 0 { return }
+    let real = if magic { much } else { much * (1.0 - ARMOR[f.kind.to_u64()]) }
+    k.foes[i].hp -= real
+    k.foes[i].sore = 0.1
+    if k.foes[i].hp > 0.0 { return }
+    k.foes[i].on = 0
+    k.gold += PAYS[f.kind.to_u64()]
+    puff(mut k, f.x, f.y - 9.0, if f.kind == 5 { 24 } else { 7 }, if f.kind == 3 { 0x6B4A8C } else { 0x9C1420 }, 90.0)
+    p.sound(if f.kind == 5 { 6.0 } else { 9.0 })
+}
+
+fn splash(mut k: Keep, mut p: night.pen.Pen, x: f32, y: f32, wide: f32, much: f32) {
+    for i in 0..MOST { let f = k.foes[i]; if f.on != 0 && f.kind != 3 && far(f.x, f.y, x, y) < wide { strike(mut k, mut p, i, much, false) } }
+    puff(mut k, x, y - 4.0, 10, 0xFFA83A, 130.0)
+}
+
+fn send(mut k: Keep, kind: u32) {
+    for i in 0..MOST {
+        if k.foes[i].on != 0 { continue }
+        let q = kind.to_u64()
+        let hp = LIFE[q] * (1.0 + 0.09 * k.wave.to_f32() + 0.19 * k.map.to_f32())
+        k.foes[i] = Foe { on: 1, kind, held: 0, d: 0.0, x: -50.0, y: -50.0, hp, most: hp, side: (night.pen.luck(mut k.seed) - 0.5) * 16.0, cool: 0.0, walk: night.pen.luck(mut k.seed) * 6.0, sore: 0.0, face: 1.0 }
+        return
+    }
+}
+
+fn waiting(k: Keep) -> u32 { let n: u32 = 0; for c in k.coming { n += c }; n }
+fn around(k: Keep) -> u32 { let n: u32 = 0; for f in k.foes { if f.on != 0 { n += 1 } }; n }
+
+/// Calls the next wave. Whoever does not wait gets some gold for it.
+fn call(mut k: Keep, mut p: night.pen.Pen) {
+    if k.wave >= WAVES || waiting(k) > 0 { return }
+    if k.pause < 100.0 { k.gold += std.f32.floor(k.pause * 1.5) }
+    k.coming = COMING[k.map.to_u64()][k.wave.to_u64()]
+    k.wave += 1
+    k.pause = 9999.0
+    k.gap = 0.0
+    p.sound(13.0)
+}
+
+fn aimed(k: Keep, x: f32, y: f32, wide: f32, sky: bool) -> u64 {
+    // The one that has come furthest.
+    let best = (MOST, -1.0f32)
+    for i in 0..MOST { let f = k.foes[i]; if f.on != 0 && (sky || f.kind != 3) && f.x > -5.0 && f.d > best.1 && far(f.x, f.y, x, y) < wide { best = (i, f.d) } }
+    best.0
+}
+
+fn towers(mut k: Keep, mut p: night.pen.Pen, dt: f32) {
+    let m = k.map.to_u64()
+    for i in 0..9 {
+        let t = k.towers[i]
+        if t.kind > 3 { continue }
+        let x = SPOTS[m][i][0]
+        let y = SPOTS[m][i][1]
+        let q = t.kind.to_u64()
+        let l = t.level.to_u64()
+        t.cool -= dt
+        if t.kind == 1 {
+            // Three men stand on the road by the barracks; a fallen one is replaced.
+            let r = road(m, x, y)
+            for s in 0..3u64 {
+                let at = 1 + i * 3 + s
+                if k.men[at].on != 0 { continue }
+                k.men[at].left += dt
+                if k.men[at].left < 9.0 && t.gone > 0.0 { continue }
+                let a = s.to_f32() * 2.09
+                k.men[at] = Man { on: 1, of: i.to_u32(), x, y: y + 6.0, px: r.0 + std.f32.cos(a) * 13.0, py: r.1 + std.f32.sin(a) * 10.0, hp: GUARD[l], most: GUARD[l], hurt: SHOT[1][l], cool: 0.0, walk: 0.0, face: 1.0, moving: 0.0, left: 0.0 }
+            }
+            t.gone = 1.0
+        } else if t.cool <= 0.0 {
+            let who = aimed(k, x, y, FAR[q] + l.to_f32() * 13.0, t.kind != 3)
+            if who < MOST {
+                let f = k.foes[who]
+                t.cool = REST[q]
+                t.turn = if f.x > x { 1.0 } else { -1.0 }
+                for s in 0..48 {
+                    if k.shots[s].on != 0 { continue }
+                    let time = if t.kind == 3 { 0.55 } else { 0.08 + far(x, y - 40.0, f.x, f.y) / if t.kind == 0 { 420.0 } else { 330.0 } }
+                    let ahead = along(m, f.d + if f.held == 0 { PACE[f.kind.to_u64()] * time } else { 0.0 })
+                    k.shots[s] = Shot { on: 1, kind: t.kind, foe: who.to_u32(), x, y: y - 40.0, fx: x, fy: y - 40.0, tx: ahead.0, ty: ahead.1, t: 0.0, time, hurt: SHOT[q][l] }
+                    break
+                }
+                p.sound(if t.kind == 0 { 2.0 } else if t.kind == 2 { 18.0 } else { 17.0 })
+            }
+        }
+        k.towers[i] = t
+    }
+}
+
+fn fight(mut k: Keep, mut p: night.pen.Pen, dt: f32) {
+    for i in 0..MOST { k.foes[i].held = 0 }
+    for i in 0..MEN {
+        let m = k.men[i]
+        if m.on == 0 { continue }
+        if m.of == 30 { m.left -= dt; if m.left <= 0.0 { m.on = 0; k.men[i] = m; continue } }
+        // The nearest foe near his post that nobody holds yet; if there is none, he helps a friend.
+        let best = (MOST, 9999.0f32)
+        let reach = if m.of == 20 { 74.0 } else { 58.0 }
+        for q in 0..MOST {
+            let f = k.foes[q]
+            if f.on == 0 || f.kind == 3 || f.x < 5.0 || far(f.x, f.y, m.px, m.py) > reach { continue }
+            let d = far(f.x, f.y, m.x, m.y) + if f.held != 0 { 60.0 } else { 0.0 }
+            if d < best.1 { best = (q, d) }
+        }
+        m.moving = 0.0
+        m.cool -= dt
+        let to = (m.px, m.py)
+        let near = false
+        if best.0 < MOST {
+            let f = k.foes[best.0]
+            m.face = if f.x > m.x { 1.0 } else { -1.0 }
+            to = (f.x - m.face * 13.0, f.y + if m.of == 20 { 1.0 } else { (i % 3).to_f32() * 3.0 - 3.0 })
+            near = far(f.x, f.y, m.x, m.y) < 19.0
+            if near || far(f.x, f.y, m.x, m.y) < 40.0 { k.foes[best.0].held = 1 }
+            if near && m.cool <= 0.0 { m.cool = 0.9; strike(mut k, mut p, best.0, m.hurt, false); p.sound(4.0) }
+        } else {
+            m.hp = night.pen.low(m.hp + dt * m.most * 0.06, m.most)
+        }
+        let d = far(m.x, m.y, to.0, to.1)
+        if d > 2.0 && !(near && d < 14.0) {
+            let go = night.pen.low(d, dt * if m.of == 20 { 92.0 } else { 74.0 })
+            m.x += (to.0 - m.x) / d * go
+            m.y += (to.1 - m.y) / d * go
+            if best.0 == MOST { m.face = if to.0 > m.x { 1.0 } else { -1.0 } }
+            m.walk += dt * 10.0
+            m.moving = 1.0
+        }
+        k.men[i] = m
+    }
+    let map = k.map.to_u64()
+    for i in 0..MOST {
+        let f = k.foes[i]
+        if f.on == 0 { continue }
+        f.sore -= dt
+        f.cool -= dt
+        if f.held != 0 {
+            // He hits whoever stands closest.
+            let best = (MEN, 32.0f32)
+            for q in 0..MEN { let m = k.men[q]; if m.on != 0 && far(m.x, m.y, f.x, f.y) < best.1 { best = (q, far(m.x, m.y, f.x, f.y)) } }
+            if best.0 < MEN && f.cool <= 0.0 {
+                f.cool = if f.kind == 5 { 1.9 } else { 1.1 }
+                k.men[best.0].hp -= HURT[f.kind.to_u64()] * (1.0 + 0.2 * k.map.to_f32())
+                if k.men[best.0].hp <= 0.0 {
+                    let m = k.men[best.0]
+                    k.men[best.0].on = 0
+                    k.men[best.0].left = 0.0
+                    if m.of == 20 { k.back = 14.0 }
+                    puff(mut k, m.x, m.y - 9.0, 8, 0x2F7BD9, 90.0)
+                    p.sound(5.0)
+                }
+            }
+        } else {
+            let pace = PACE[f.kind.to_u64()]
+            f.d += pace * dt
+            f.walk += dt * pace * 0.2
+            let a = along(map, f.d)
+            if a.0 + 0.2 < f.x { f.face = -1.0 } else if a.0 - 0.2 > f.x { f.face = 1.0 }
+            f.x = a.0
+            f.y = a.1 + f.side * 0.6
+            if a.2 {
+                k.lives -= TOLL[f.kind.to_u64()]
+                f.on = 0
+                k.shake = 0.2
+                p.sound(10.0)
+            }
+        }
+        // The shaman heals the others.
+        if f.kind == 4 && f.cool <= 0.0 && f.held == 0 {
+            f.cool = 2.2
+            for q in 0..MOST { let o = k.foes[q]; if q != i && o.on != 0 && far(o.x, o.y, f.x, f.y) < 70.0 { k.foes[q].hp = night.pen.low(o.hp + 14.0 + o.most * 0.06, o.most) } }
+            puff(mut k, f.x, f.y - 26.0, 6, 0x7CFF8A, 60.0)
+        }
+        let hp = k.foes[i].hp
+        k.foes[i] = f
+        k.foes[i].hp = hp
+    }
+}
+
+pub fn step(mut k: Keep, mut p: night.pen.Pen, dt: f32) {
+    k.t += dt
+    if k.shake > 0.0 { k.shake -= dt }
+    if k.rain > 0.0 { k.rain -= dt }
+    if k.help > 0.0 { k.help -= dt }
+    if waiting(k) > 0 {
+        k.gap -= dt
+        if k.gap <= 0.0 {
+            k.gap = night.pen.high(0.95 - k.wave.to_f32() * 0.04, 0.5)
+            let kind = (night.pen.luck(mut k.seed) * 5.99).to_u32().to_u64()
+            // The ogres come last.
+            for _q in 0..12 { if k.coming[kind] > 0 && (kind != 5 || waiting(k) <= k.coming[5]) { break }; kind = (kind + 1) % 6 }
+            if k.coming[kind] > 0 { k.coming[kind] -= 1; send(mut k, kind.to_u32()); if kind == 5 { k.gap = 3.0 } }
+        }
+    } else if k.wave > 0 && k.wave < WAVES {
+        if k.pause > 100.0 { k.pause = 22.0 }
+        k.pause -= dt
+        if around(k) == 0 && k.pause > 6.0 { k.pause = 6.0 }
+        if k.pause <= 0.0 { k.pause = 0.0; call(mut k, mut p) }
+    }
+    towers(mut k, mut p, dt)
+    fight(mut k, mut p, dt)
+    if k.men[0].on == 0 {
+        k.back -= dt
+        if k.back <= 0.0 { let m = k.men[0]; k.men[0] = Man { on: 1, hp: m.most, x: m.px, y: m.py, left: 0.0, ..m }; puff(mut k, m.px, m.py - 10.0, 16, 0xFFE27A, 110.0); p.sound(7.0) }
+    }
+    for i in 0..48 {
+        let s = k.shots[i]
+        if s.on == 0 { continue }
+        let f = k.foes[s.foe.to_u64()]
+        if s.kind != 3 && f.on != 0 { s.tx = f.x; s.ty = f.y - 9.0 }
+        s.t += dt
+        let part = night.pen.low(s.t / s.time, 1.0)
+        s.x = s.fx + (s.tx - s.fx) * part
+        s.y = s.fy + (s.ty - s.fy) * part - if s.kind == 3 { 140.0 * part * (1.0 - part) } else { 0.0 }
+        if part >= 1.0 {
+            s.on = 0
+            if s.kind == 3 { splash(mut k, mut p, s.tx, s.ty, 42.0, s.hurt); p.sound(6.0) }
+            else { strike(mut k, mut p, s.foe.to_u64(), s.hurt, s.kind == 2); if s.kind == 2 { puff(mut k, s.tx, s.ty, 4, 0xC06BFF, 70.0) } }
+        }
+        k.shots[i] = s
+    }
+    if k.fire > 0.0 {
+        let before = (k.fire / 0.18).to_u32()
+        k.fire -= dt
+        if night.pen.high(k.fire / 0.18, 0.0).to_u32() != before {
+            let x = k.fx + (night.pen.luck(mut k.seed) - 0.5) * 76.0
+            let y = k.fy + (night.pen.luck(mut k.seed) - 0.5) * 52.0
+            for i in 0..MOST { let f = k.foes[i]; if f.on != 0 && far(f.x, f.y, x, y) < 48.0 { strike(mut k, mut p, i, 30.0 + 12.0 * k.map.to_f32(), true) } }
+            puff(mut k, x, y, 12, 0xFF7A1E, 150.0)
+            k.shake = 0.08
+            p.sound(6.0)
+        }
+    }
+    dust(mut k, dt)
+    if k.lives <= 0 { k.lives = 0; k.phase = 3; k.since = 0.0; p.sound(12.0) }
+    else if k.wave >= WAVES && waiting(k) == 0 && around(k) == 0 {
+        k.phase = 2
+        k.since = 0.0
+        k.reached = std.num.max(k.reached, std.num.min(k.map + 1, MAPS - 1))
+        p.sound(11.0)
+    }
+}
+
+fn dust(mut k: Keep, dt: f32) {
+    for i in 0..128 {
+        if k.specks[i].life <= 0.0 { continue }
+        let s = k.specks[i]
+        s.life -= dt
+        s.vy += 330.0 * dt
+        s.x += s.vx * dt
+        s.y += s.vy * dt
+        k.specks[i] = s
+    }
+}
+
+fn build(mut k: Keep, i: u64, kind: u32) -> bool {
+    let price = PRICE[kind.to_u64()][0]
+    if k.towers[i].kind <= 3 || k.gold < price { return false }
+    k.gold -= price
+    k.towers[i] = Tower { kind, level: 0, cool: 0.4, spent: price, gone: 0.0, turn: 1.0 }
+    puff(mut k, SPOTS[k.map.to_u64()][i][0], SPOTS[k.map.to_u64()][i][1], 14, 0xD9C8A8, 90.0)
+    true
+}
+
+fn raise(mut k: Keep, i: u64) -> bool {
+    let t = k.towers[i]
+    if t.kind > 3 || t.level >= 2 { return false }
+    let price = PRICE[t.kind.to_u64()][t.level.to_u64() + 1]
+    if k.gold < price { return false }
+    k.gold -= price
+    t.level += 1
+    t.spent += price
+    k.towers[i] = t
+    if t.kind == 1 { for s in 0..3u64 { let m = k.men[1 + i * 3 + s]; if m.on != 0 { k.men[1 + i * 3 + s] = Man { hp: GUARD[t.level.to_u64()], most: GUARD[t.level.to_u64()], hurt: SHOT[1][t.level.to_u64()], ..m } } } }
+    puff(mut k, SPOTS[k.map.to_u64()][i][0], SPOTS[k.map.to_u64()][i][1] - 20.0, 16, 0xFFE27A, 110.0)
+    true
+}
+
+fn sell(mut k: Keep, i: u64) {
+    let t = k.towers[i]
+    k.gold += std.f32.floor(t.spent * 0.6)
+    k.towers[i].kind = 9
+    if t.kind == 1 { for s in 0..3u64 { k.men[1 + i * 3 + s].on = 0 } }
+}
+
+/// A plain player, for trying the balance: builds a mix, then raises what is there.
+fn plain(mut k: Keep, mut p: night.pen.Pen) {
+    let order = [0u32, 1, 2, 3, 0, 2, 3, 1, 0]
+    let built: u64 = 0
+    for t in k.towers { if t.kind <= 3 { built += 1 } }
+    let weak: u64 = 99
+    for i in 0..9 { if k.towers[i].kind <= 3 && k.towers[i].level < 2 && (weak == 99 || k.towers[i].level < k.towers[weak].level) { weak = i } }
+    if built < 4 || (built < 9 && weak == 99) || (built < 7 && k.wave > 4) { if built < 9 { let _ = build(mut k, built, order[built]) } } else if weak < 9 { let _ = raise(mut k, weak) }
+    if k.wave == 0 && (built >= 4 || k.gold < 70.0) { call(mut k, mut p) }
+    if k.rain <= 0.0 { let who = aimed(k, 360.0, 200.0, 900.0, true); if who < MOST && around(k) > 7 { k.fx = k.foes[who].x; k.fy = k.foes[who].y; k.fire = 1.6; k.rain = 48.0 } }
+}
+
+// ---- Pictures ----
+
+fn ground(k: Keep, mut p: night.pen.Pen) {
+    let m = k.map.to_u64()
+    let c = LAND[m]
+    p.ink(c[0], 1.0)
+    p.rect(0.0, 0.0, 720.0, 440.0)
+    p.ink(c[1], 1.0)
+    for i in 0..46 { let q = i.to_f32(); let x = (q * 157.3) % 720.0; let y = (q * 91.7) % 380.0; p.line(x, y, x + 3.0, y - 6.0, 2.0); p.line(x + 5.0, y, x + 6.0, y - 5.0, 2.0) }
+    for wide in [(36.0f32, 3u64), (30.0, 2)] {
+        p.ink(c[wide.1], 1.0)
+        for i in 1..CORNERS[m] { p.line(ROAD[m][i - 1][0], ROAD[m][i - 1][1], ROAD[m][i][0], ROAD[m][i][1], wide.0) }
+    }
+    p.ink(0xFFFFFF, 0.16)
+    for i in 0..60 { let a = along(m, i.to_f32() * 31.0); if !a.2 { p.dot(a.0 + std.f32.sin(i.to_f32() * 5.0) * 9.0, a.1 + std.f32.cos(i.to_f32() * 3.0) * 8.0, 2.0) } }
+    // Trees, firs or dead trunks, wherever there is neither road nor tower.
+    for i in 0..60 {
+        let q = i.to_f32()
+        let y = 22.0 + q * 6.1
+        let x = (q * 211.7 + 37.0) % 720.0
+        if road(m, x, y).2 < 37.0 { continue }
+        let clear = true
+        for s in SPOTS[m] { if far(s[0], s[1], x, y) < 44.0 || (std.f32.abs(s[0] - x) < 24.0 && y > s[1] && y < s[1] + 62.0) { clear = false } }
+        if !clear || y > 372.0 { continue }
+        p.ink(0x000000, 0.18)
+        p.dot(x, y, 10.0)
+        if m == 0 { p.ink(0x6B4424, 1.0); p.rect(x - 2.5, y - 10.0, 5.0, 12.0); p.ink(0x3F7A33, 1.0); p.dot(x, y - 21.0, 13.0); p.ink(0x56983F, 1.0); p.dot(x - 3.0, y - 25.0, 8.0) }
+        else if m == 1 { p.ink(0x5E4A36, 1.0); p.rect(x - 2.0, y - 6.0, 4.0, 8.0); p.ink(0x2F6B5A, 1.0); p.tri(x - 13.0, y - 5.0, x + 13.0, y - 5.0, x, y - 26.0); p.tri(x - 10.0, y - 16.0, x + 10.0, y - 16.0, x, y - 38.0); p.ink(0xFFFFFF, 0.95); p.tri(x - 4.5, y - 29.0, x + 4.5, y - 29.0, x, y - 38.0) }
+        else { p.ink(0x1F1614, 1.0); p.line(x, y, x + 1.0, y - 26.0, 4.0); p.line(x, y - 14.0, x + 9.0, y - 25.0, 2.6); p.line(x, y - 18.0, x - 8.0, y - 27.0, 2.6) }
+    }
+    if m == 2 { for i in 0..5 { let q = i.to_f32(); let x = (q * 173.0 + 60.0) % 700.0; let y = 40.0 + q * 71.0; if road(m, x, y).2 > 34.0 { p.ink(0xFF6A1E, 0.55 + 0.25 * std.f32.sin(k.t * 2.0 + q)); p.dot(x, y, 7.0); p.ink(0xFFC24A, 0.9); p.dot(x, y, 3.0) } } }
+}
+
+fn tower(k: Keep, mut p: night.pen.Pen, i: u64) {
+    let s = SPOTS[k.map.to_u64()][i]
+    let x = s[0]
+    let y = s[1]
+    let t = k.towers[i]
+    p.ink(0x000000, 0.2)
+    p.dot(x, y + 4.0, 23.0)
+    p.ink(0x8C8379, 1.0)
+    p.pill(x - 22.0, y - 10.0, 44.0, 24.0, 11.0)
+    p.ink(0xB5ACA0, 1.0)
+    p.pill(x - 20.0, y - 11.0, 40.0, 19.0, 9.0)
+    if t.kind > 3 {
+        p.ink(0x7A5230, 1.0)
+        p.line(x, y, x, y - 18.0, 3.0)
+        p.pill(x - 13.0, y - 27.0, 26.0, 13.0, 2.0)
+        p.ink(0xFFE9C0, 1.0)
+        p.line(x - 5.0, y - 20.5, x + 5.0, y - 20.5, 2.5)
+        p.line(x, y - 25.0, x, y - 16.0, 2.5)
+        return
+    }
+    let l = t.level.to_f32()
+    let up = y - 32.0 - l * 5.0
+    let back = if t.cool > REST[t.kind.to_u64()] - 0.18 { 3.0f32 } else { 0.0 }
+    if t.kind == 0 {
+        p.fade(x - 13.0, up, 26.0, y - up + 3.0, 0xB98A54, 0x7A5230)
+        p.ink(0x5E3B20, 1.0)
+        p.line(x - 13.0, y, x + 13.0, up + 8.0, 2.0)
+        p.line(x + 13.0, y, x - 13.0, up + 8.0, 2.0)
+        p.pill(x - 18.0, up - 5.0, 36.0, 9.0, 2.0)
+        for side in [-8.0f32, 8.0] { p.ink(0xF0BE92, 1.0); p.dot(x + side, up - 13.0, 5.0); p.ink(0x3F7A33, 1.0); p.dome(x + side, up - 13.0, 6.0); p.rect(x + side - 4.0, up - 9.0, 8.0, 6.0); p.ink(0x5A3D22, 1.0); p.line(x + side + t.turn * 6.0, up - 16.0, x + side + t.turn * 6.0, up - 4.0, 1.8) }
+    } else if t.kind == 1 {
+        p.fade(x - 19.0, y - 25.0, 38.0, 28.0, 0xC9C2B6, 0x8C8379)
+        p.ink(0x2F7BD9, 1.0)
+        p.tri(x - 24.0, y - 24.0, x + 24.0, y - 24.0, x, y - 46.0 - l * 4.0)
+        p.ink(0x1F56A0, 1.0)
+        p.tri(x, y - 24.0, x + 24.0, y - 24.0, x, y - 46.0 - l * 4.0)
+        p.ink(0x2A1810, 1.0)
+        p.dome(x, y - 8.0, 8.0); p.rect(x - 8.0, y - 8.0, 16.0, 11.0)
+    } else if t.kind == 2 {
+        p.fade(x - 11.0, up, 22.0, y - up + 3.0, 0x7D6AA8, 0x43366B)
+        p.ink(0x2B2148, 1.0)
+        p.tri(x - 17.0, up + 2.0, x + 17.0, up + 2.0, x, up - 20.0)
+        p.ink(0xC06BFF, 0.35 + 0.2 * std.f32.sin(k.t * 5.0))
+        p.dot(x, up - 26.0, 12.0 + back)
+        p.ink(0xE9C4FF, 1.0)
+        p.dot(x, up - 26.0, 5.5 + back * 0.6)
+    } else {
+        p.fade(x - 18.0, up + 4.0, 36.0, y - up - 1.0, 0x9A9FA8, 0x5B6069)
+        p.ink(0x3C4048, 1.0)
+        for q in [-14.0f32, 0.0, 14.0] { p.rect(x + q - 4.0, up - 1.0, 8.0, 7.0) }
+        p.line(x - t.turn * 5.0, up - 1.0, x + t.turn * (14.0 - back * 2.0), up - 13.0 + back, 12.0)
+        p.ink(0x14161A, 1.0)
+        p.dot(x + t.turn * (15.0 - back * 2.0), up - 14.0 + back, 4.5)
+    }
+    for q in 0..t.level { p.ink(0xF6C52E, 1.0); p.dot(x - 4.0 + q.to_f32() * 8.0, y + 8.0, 3.0) }
+    p.ink(0xF6C52E, 1.0)
+}
+
+fn man(k: Keep, mut p: night.pen.Pen, m: Man) {
+    let hero = m.of == 20
+    let z: f32 = if hero { 1.35 } else { 1.0 }
+    let step = std.f32.sin(m.walk) * m.moving
+    let x = m.x
+    let y = m.y
+    p.ink(0x000000, 0.22)
+    p.dot(x, y, 6.0 * z)
+    p.ink(0x2A2F3A, 1.0)
+    p.line(x - 2.0, y - 6.0 * z, x - 2.5 + step * 4.0, y, 3.2 * z)
+    p.line(x + 2.0, y - 6.0 * z, x + 2.5 - step * 4.0, y, 3.2 * z)
+    if hero { p.ink(0xD7142A, 1.0); p.tri(x, y - 16.0 * z, x - m.face * 12.0, y - 3.0 + std.f32.sin(k.t * 7.0) * 1.5, x - m.face * 2.0, y - 4.0) }
+    p.ink(if hero { 0xE3C04A } else if m.of == 30 { 0x9A7A4A } else { 0x2F7BD9 }, 1.0)
+    p.pill(x - 4.5 * z, y - 15.0 * z, 9.0 * z, 10.0 * z, 3.0)
+    p.ink(0xF0BE92, 1.0)
+    p.dot(x, y - 18.5 * z, 4.6 * z)
+    p.ink(if hero { 0xF6D86A } else { 0xAEB6C0 }, 1.0)
+    p.dome(x, y - 18.5 * z, 5.4 * z)
+    let hit = if m.cool > 0.65 { 1.0f32 } else { 0.0 }
+    p.ink(0xE8EDF2, 1.0)
+    p.line(x + m.face * 5.0 * z, y - 11.0 * z, x + m.face * (9.0 + hit * 7.0) * z, y - (22.0 - hit * 11.0) * z, 2.2 * z)
+    if m.hp < m.most { life(mut p, x, y - 30.0 * z, m.hp / m.most, 0x4CC04A) }
+}
+
+fn life(mut p: night.pen.Pen, x: f32, y: f32, part: f32, c: u32) {
+    p.ink(0x000000, 0.6)
+    p.rect(x - 9.0, y, 18.0, 4.0)
+    p.ink(c, 1.0)
+    p.rect(x - 8.0, y + 1.0, 16.0 * night.pen.clamp(part, 0.0, 1.0), 2.0)
+}
+
+fn foe(k: Keep, mut p: night.pen.Pen, f: Foe) {
+    let x = f.x
+    let y = f.y
+    let g = f.face
+    let w = std.f32.sin(f.walk)
+    let hop = std.f32.abs(w)
+    let hit = if f.held != 0 && f.cool > 0.8 { 1.0f32 } else { 0.0 }
+    p.ink(0x000000, 0.22)
+    p.dot(x, y + if f.kind == 3 { 4.0 } else { 0.0 }, if f.kind == 5 { 15.0 } else { 7.0 })
+    let sore = f.sore > 0.0
+    if f.kind == 1 {
+        p.ink(if sore { 0xFFFFFF } else { 0x565A66 }, 1.0)
+        for q in [-7.0f32, -4.0, 4.0, 7.0] { p.line(x + q, y - 6.0, x + q + w * 4.0 * if q < 0.0 { 1.0 } else { -1.0 }, y, 2.6) }
+        p.pill(x - 10.0, y - 13.0 - hop * 2.0, 20.0, 8.0, 4.0)
+        p.dot(x + g * 11.0, y - 13.0 - hop * 2.0, 5.0)
+        p.tri(x + g * 13.0, y - 15.0 - hop * 2.0, x + g * 20.0, y - 11.0 - hop * 2.0, x + g * 12.0, y - 9.0 - hop * 2.0)
+        p.line(x - g * 10.0, y - 11.0, x - g * 17.0, y - 15.0, 3.0)
+        p.ink(0xFF3B47, 1.0)
+        p.dot(x + g * 12.5, y - 14.5 - hop * 2.0, 1.4)
+    } else if f.kind == 3 {
+        let up = y - 27.0 + std.f32.sin(k.t * 9.0 + f.side) * 3.0
+        let flap = std.f32.sin(k.t * 22.0 + f.side) * 8.0
+        p.ink(if sore { 0xFFFFFF } else { 0x54386E }, 1.0)
+        p.tri(x, up, x - 18.0, up - 5.0 - flap, x - 7.0, up + 6.0)
+        p.tri(x, up, x + 18.0, up - 5.0 - flap, x + 7.0, up + 6.0)
+        p.dot(x, up, 6.0)
+        p.tri(x - 5.0, up - 3.0, x - 1.0, up - 5.0, x - 5.0, up - 11.0)
+        p.tri(x + 5.0, up - 3.0, x + 1.0, up - 5.0, x + 5.0, up - 11.0)
+        p.ink(0xFFE27A, 1.0)
+        p.dot(x + g * 2.0 - 1.5, up - 1.0, 1.2)
+        p.dot(x + g * 2.0 + 1.5, up - 1.0, 1.2)
+        if f.hp < f.most { life(mut p, x, up - 17.0, f.hp / f.most, 0xE8323E) }
+        return
+    } else {
+        let z: f32 = [1.0f32, 1.0, 1.25, 1.0, 1.1, 2.3][f.kind.to_u64()]
+        let skin: u32 = if sore { 0xFFFFFF } else { [0x7FA63Au32, 0, 0x5E8240, 0, 0x6FA37A, 0xA08A6B][f.kind.to_u64()] }
+        p.ink(0x3A2A1E, 1.0)
+        p.line(x - 2.0 * z, y - 6.0 * z, x - 2.5 * z + w * 4.0 * z * (1.0 - f.held.to_f32()), y, 3.2 * z)
+        p.line(x + 2.0 * z, y - 6.0 * z, x + 2.5 * z - w * 4.0 * z * (1.0 - f.held.to_f32()), y, 3.2 * z)
+        p.ink(if sore { 0xFFFFFF } else { [0x8A5A30u32, 0, 0x6B7079, 0, 0x6A3D8C, 0x7A4A2A][f.kind.to_u64()] }, 1.0)
+        p.pill(x - 5.5 * z, y - 15.0 * z, 11.0 * z, 11.0 * z, 3.5 * z)
+        p.ink(skin, 1.0)
+        p.dot(x + g * z, y - 18.0 * z, 5.2 * z)
+        p.tri(x - g * 3.0 * z, y - 20.0 * z, x - g * 12.0 * z, y - 22.0 * z, x - g * 3.0 * z, y - 16.0 * z)
+        p.ink(0xFF3B1E, 1.0)
+        p.dot(x + g * 3.4 * z, y - 18.8 * z, 1.1 * z)
+        if f.kind == 2 { p.ink(0x9AA0A8, 1.0); p.dome(x + g, y - 19.0 * z, 6.0 * z); p.tri(x - 7.0, y - 25.0, x - 3.0, y - 27.0, x - 10.0, y - 33.0); p.tri(x + 7.0, y - 25.0, x + 3.0, y - 27.0, x + 10.0, y - 33.0) }
+        if f.kind == 4 {
+            p.ink(0x5A3D22, 1.0); p.line(x + g * 8.0, y, x + g * 8.0, y - 30.0, 2.2); p.ink(0x7CFF8A, 1.0); p.dot(x + g * 8.0, y - 31.0, 4.0)
+        } else {
+            p.ink(if f.kind == 5 { 0x5A3D22 } else { 0xC9CED6 }, 1.0)
+            let long = if f.kind == 5 { 4.6f32 } else { 2.2 }
+            p.line(x + g * 5.0 * z, y - 10.0 * z, x + g * (9.0 + hit * 5.0) * z, y - (20.0 - hit * 12.0) * z, long)
+            if f.kind == 5 { p.dot(x + g * (9.0 + hit * 5.0) * z, y - (20.0 - hit * 12.0) * z, 6.5) }
+        }
+    }
+    if f.hp < f.most { life(mut p, x, y - if f.kind == 5 { 62.0 } else { 34.0 }, f.hp / f.most, 0xE8323E) }
+}
+
+fn world(k: Keep, mut p: night.pen.Pen, party: bool) {
+    let shook = k.shake > 0.0
+    if shook { p.turn(360.0, 220.0, std.f32.sin(k.t * 80.0) * 0.004) }
+    ground(k, mut p)
+    // What stands lower on the picture is nearer and is drawn later.
+    for band in 0..20u64 {
+        let from = band.to_f32() * 20.0
+        for i in 0..9 { let y = SPOTS[k.map.to_u64()][i][1]; if y >= from && y < from + 20.0 { tower(k, mut p, i) } }
+        for m in k.men { if m.on != 0 && m.y >= from && m.y < from + 20.0 { man(k, mut p, m) } }
+        for f in k.foes { if f.on != 0 && f.kind != 3 && f.y >= from && f.y < from + 20.0 { foe(k, mut p, f) } }
+    }
+    for f in k.foes { if f.on != 0 && f.kind == 3 { foe(k, mut p, f) } }
+    for s in k.shots {
+        if s.on == 0 { continue }
+        let d = far(s.fx, s.fy, s.tx, s.ty) + 0.01
+        if s.kind == 0 { p.ink(0x2A1A0E, 1.0); p.line(s.x, s.y, s.x - (s.tx - s.fx) / d * 11.0, s.y - (s.ty - s.fy) / d * 11.0, 2.0) }
+        else if s.kind == 2 { p.ink(0xC06BFF, 0.4); p.dot(s.x, s.y, 8.0); p.ink(0xF4E2FF, 1.0); p.dot(s.x, s.y, 3.8) }
+        else { p.ink(0x17181C, 1.0); p.dot(s.x, s.y, 5.0) }
+    }
+    for s in k.specks { if s.life > 0.0 { p.ink(s.color, night.pen.low(s.life * 3.0, 1.0)); p.dot(s.x, s.y, s.size) } }
+    if k.map == 1 { p.ink(0xFFFFFF, 0.9); for i in 0..50 { let q = i.to_f32(); p.dot((q * 131.0 + std.f32.sin(k.t + q) * 14.0) % 720.0, (q * 71.0 + k.t * (28.0 + q % 20.0)) % 392.0, 1.0 + (q % 3.0) * 0.6) } }
+    if shook { p.pop() }
+    if party { p.ink(0xFFFFFF, 0.0) }
+}
+
+fn chip(mut p: night.pen.Pen, i: night.pen.In, a: str, b: str, x: f32, y: f32, w: f32, can: bool, c: u32) -> bool {
+    let over = i.over(x, y, w, 38.0)
+    p.ink(0x000000, 0.6)
+    p.rect(x - 2.0, y - 2.0, w + 4.0, 42.0)
+    p.ink(if can { c } else { 0x55585E }, 1.0)
+    p.rect(x, y, w, 38.0)
+    if can && over { p.ink(0xFFFFFF, 0.25); p.rect(x, y, w, 38.0) }
+    p.ink(0xFFFFFF, 1.0)
+    p.text(a, x + w / 2.0, y + 16.0, 11.5, 1.0)
+    p.ink(if can { 0xFFE27A } else { 0xC9C9C9 }, 1.0)
+    p.text(b, x + w / 2.0, y + 31.0, 12.0, 1.0)
+    i.clicked(x, y, w, 38.0)
+}
+
+/// Everything that is pressed. Whatever was used up by a button does not reach the ground below it.
+fn hands(mut k: Keep, mut p: night.pen.Pen, i: night.pen.In) {
+    let used = i.my >= LOW
+    let m = k.map.to_u64()
+    if k.open < 9 && k.aim == 0 {
+        let o = k.open.to_u64()
+        let x = night.pen.clamp(SPOTS[m][o][0], 100.0, 620.0)
+        let y = night.pen.clamp(SPOTS[m][o][1] - 12.0, 66.0, 330.0)
+        let t = k.towers[o]
+        let q = if t.kind > 3 { 0u64 } else { t.kind.to_u64() }
+        p.ink(0xFFFFFF, 0.75)
+        if t.kind <= 3 { p.ring(SPOTS[m][o][0], SPOTS[m][o][1], if t.kind == 1 { 58.0 } else { FAR[q] + t.level.to_f32() * 13.0 }, 2.0) }
+        if t.kind > 3 {
+            for n in 0..4u64 {
+                let bx = if n % 2 == 0 { x - 98.0 } else { x + 14.0 }
+                let by = if n < 2 { y - 58.0 } else { y + 24.0 }
+                if i.over(bx, by, 84.0, 38.0) { p.ink(0xFFFFFF, 0.6); p.ring(SPOTS[m][o][0], SPOTS[m][o][1], if n == 1 { 58.0 } else { FAR[n] }, 2.0) }
+                if chip(mut p, i, TITLES[n], "${PRICE[n][0].to_u32()}", bx, by, 84.0, k.gold >= PRICE[n][0], [0x3F7A33u32, 0x2F62B0, 0x6A46A8, 0x5B6069][n]) { used = true; if build(mut k, o, n.to_u32()) { p.sound(8.0); k.open = 99 } else { p.sound(10.0) } }
+            }
+        } else {
+            let price = if t.level < 2 { PRICE[q][t.level.to_u64() + 1] } else { 0.0 }
+            if t.level < 2 { if chip(mut p, i, "RAISE", "${price.to_u32()}", x - 42.0, y - 76.0, 84.0, k.gold >= price, 0x2F8A2A) { used = true; if raise(mut k, o) { p.sound(7.0); k.open = 99 } else { p.sound(10.0) } } }
+            else { let _ = chip(mut p, i, TITLES[q], "best", x - 42.0, y - 76.0, 84.0, false, 0) }
+            if chip(mut p, i, "SELL", "+${(t.spent * 0.6).to_u32()}", x - 42.0, y + 30.0, 84.0, true, 0x9C1420) { used = true; sell(mut k, o); p.sound(3.0); k.open = 99 }
+        }
+    }
+    // The bar.
+    p.fade(0.0, LOW, 720.0, 48.0, 0x2A2024, 0x0E090B)
+    p.ink(0xD7142A, 1.0)
+    p.rect(0.0, LOW, 720.0, 2.0)
+    p.dot(20.0, 413.0, 6.0); p.dot(29.0, 413.0, 6.0); p.tri(14.5, 416.0, 34.5, 416.0, 24.5, 428.0)
+    p.ink(0xFFFFFF, 1.0)
+    p.text("${k.lives}", 42.0, 423.0, 19.0, 0.0)
+    p.ink(0xF6C52E, 1.0)
+    p.dot(92.0, 416.0, 8.0)
+    p.ink(0xFFFFFF, 1.0)
+    p.text("${k.gold.to_u32()}", 106.0, 423.0, 19.0, 0.0)
+    p.ink(0xCDBFBA, 1.0)
+    p.text("WAVE ${k.wave} / $WAVES", 172.0, 422.0, 13.0, 0.0)
+    let words = [("FIRE RAIN", k.rain, night.pen.Q | night.pen.ONE, 0xC2410Cu32, "Q"), ("HELPERS", k.help, night.pen.E | night.pen.TWO, 0x2F62B0, "E")]
+    for n in 0..2u64 {
+        let on = k.aim == n.to_u32() + 1
+        let wait = words[n].1
+        if chip(mut p, i, words[n].0, if wait > 0.0 { "${wait.to_u32() + 1} s" } else if on { "where?" } else { "key ${words[n].4}" }, 276.0 + n.to_f32() * 104.0, 398.0, 96.0, wait <= 0.0, if on { 0xD7142A } else { words[n].3 }) || i.pressed(words[n].2) {
+            if wait > 0.0 { p.sound(10.0) } else { k.aim = if on { 0 } else { n.to_u32() + 1 }; k.open = 99; p.sound(1.0) }
+        }
+    }
+    let ready = k.wave < WAVES && waiting(k) == 0
+    let label = if k.wave == 0 { "START" } else if !ready { "THEY COME" } else if k.wave + 1 == WAVES { "LAST WAVE" } else { "NEXT WAVE" }
+    let below = if k.wave == 0 { "space" } else if ready { "${k.pause.to_u32() + 1} s, now: +${(k.pause * 1.5).to_u32()}" } else { "${waiting(k) + around(k)} left" }
+    if chip(mut p, i, label, below, 580.0, 398.0, 132.0, ready, if std.f32.sin(k.t * 6.0) > 0.0 { 0xD7142A } else { 0xB00F22 }) || (ready && i.pressed(night.pen.SPACE)) { call(mut k, mut p) }
+
+    if k.aim != 0 && i.my < LOW && i.mx >= 0.0 { p.ink(if k.aim == 1 { 0xFF6A1E } else { 0x6FB0FF }, 0.9); p.ring(i.mx, i.my, if k.aim == 1 { 52.0 } else { 26.0 }, 3.0) }
+    if i.click != 0 && !used {
+        if k.aim == 1 { k.fx = i.mx; k.fy = i.my; k.fire = 1.8; k.rain = 48.0; k.aim = 0; p.sound(14.0) }
+        else if k.aim == 2 {
+            let r = road(m, i.mx, i.my)
+            for n in 0..2u64 { let y = r.1 - 7.0 + n.to_f32() * 14.0; k.men[28 + n] = Man { on: 1, of: 30, x: r.0, y, px: r.0, py: y, hp: 70.0 + 45.0 * k.map.to_f32(), most: 70.0 + 45.0 * k.map.to_f32(), hurt: 7.0 + 4.0 * k.map.to_f32(), cool: 0.0, walk: 0.0, face: 1.0, moving: 0.0, left: 18.0 } }
+            puff(mut k, r.0, r.1 - 8.0, 14, 0xE9DCC2, 90.0)
+            k.help = 14.0; k.aim = 0; p.sound(7.0)
+        } else {
+            let was = k.open
+            k.open = 99
+            for n in 0..9u64 { if far(SPOTS[m][n][0], SPOTS[m][n][1] - 12.0, i.mx, i.my) < 29.0 { k.open = n.to_u32(); p.sound(1.0) } }
+            if k.open == 99 && was == 99 {
+                let r = road(m, i.mx, i.my)
+                if r.2 < 40.0 && r.0 > 5.0 && r.0 < 715.0 && r.1 > 5.0 { k.men[0].px = r.0; k.men[0].py = r.1; puff(mut k, r.0, r.1, 5, 0xFFE27A, 50.0); p.sound(1.0) }
+            } else if k.open == was { k.open = 99 }
+        }
+    }
+    let empty = true
+    for t in k.towers { if t.kind <= 3 { empty = false } }
+    let help = if k.aim == 1 { "Click where the fire should fall." } else if k.aim == 2 { "Click the road to send two helpers." } else if empty { "Click a sign with a plus to build a tower." } else if k.wave == 0 { "Ready? Press START. Click the road to move the hero." } else if k.men[0].on == 0 { "The hero is back in ${k.back.to_u32() + 1} s." } else { "" }
+    if !help.is_empty() && k.open == 99 { p.ink(0x000000, 0.65); p.rect(190.0, 8.0, 340.0, 24.0); p.ink(0xFFFFFF, 1.0); p.text(help, 360.0, 24.0, 12.0, 1.0) }
+}
+
+@export("night_keep_size") pub fn size() -> u32 { std.mem.size_of<Keep>().to_u32() }
+
+/// `reached` is the last map that was opened before.
+@export("night_keep_new") pub fn open(mut k: Keep, seed: u32, reached: u32) {
+    k.seed = seed | 1
+    k.next = 0
+    k.reached = std.num.min(reached, MAPS - 1)
+    begin(mut k, k.reached)
+    k.phase = 0
+}
+
+@export("night_keep") pub fn frame(mut k: Keep, mut p: night.pen.Pen, i: night.pen.In) {
+    p.clear()
+    let dt = night.pen.clamp(i.dt, 0.0, 0.05)
+    let party = i.party != 0
+    if i.demo != 0 {
+        if k.phase == 0 { k.phase = 1 }
+        if k.phase == 1 && !party { plain(mut k, mut p); step(mut k, mut p, dt) }
+        world(k, mut p, party)
+        return
+    }
+    if k.phase == 0 {
+        k.t += dt
+        world(k, mut p, party)
+        p.ink(0x000000, 0.45)
+        p.rect(0.0, 0.0, night.pen.W, night.pen.H)
+        p.title("THE LAST KEEP", 360.0, 130.0, 80.0, 0xFFFFFF)
+        p.ink(0xFFFFFF, 1.0)
+        p.text("Build towers, move the hero, let nobody through.", 360.0, 166.0, 16.0, 1.0)
+        for n in 0..3u64 {
+            let can = n.to_u32() <= k.reached
+            let go = p.button(i, if can { PLACES[n] } else { "LOCKED" }, 94.0 + n.to_f32() * 182.0, 212.0, 168.0, 50.0, if can { 0xD7142A } else { 0x4A4245 })
+            if can && (go || i.pressed([night.pen.ONE, night.pen.TWO, night.pen.THREE][n])) { begin(mut k, n.to_u32()); return }
+        }
+        if i.pressed(night.pen.SPACE) { let last = k.reached; begin(mut k, last) }
+        return
+    }
+    if k.phase == 1 {
+        if party { k.t += dt } else { step(mut k, mut p, dt) }
+        world(k, mut p, party)
+        if k.phase == 1 { hands(mut k, mut p, i) }
+        if k.t < 2.2 && k.wave == 0 { p.title(PLACES[k.map.to_u64()], 360.0, 200.0, 56.0, 0xFFE27A) }
+        return
+    }
+    k.t += dt
+    k.since += dt
+    dust(mut k, dt)
+    world(k, mut p, party)
+    if k.since < 0.7 { return }
+    p.ink(0x000000, 0.55)
+    p.rect(0.0, 0.0, night.pen.W, night.pen.H)
+    let won = k.phase == 2
+    let last = k.map + 1 >= MAPS
+    p.title(if !won { "THEY GOT THROUGH" } else if last { "THE KEEP STANDS" } else { "THE ROAD IS HELD" }, 360.0, 140.0, 60.0, if won { 0xFFE27A } else { 0xFF5B66 })
+    if won {
+        let stars: u32 = if k.lives >= 18 { 3 } else if k.lives >= 9 { 2 } else { 1 }
+        for n in 0..3u32 {
+            p.ink(if n < stars { 0xF6C52E } else { 0x4A4245 }, 1.0)
+            let x = 310.0 + n.to_f32() * 50.0
+            p.shape(10)
+            for q in 0..10 { let a = q.to_f32() * 0.6283 - 1.5708; let r: f32 = if q % 2 == 0 { 20.0 } else { 8.5 }; p.point(x + std.f32.cos(a) * r, 178.0 + std.f32.sin(a) * r) }
+        }
+    }
+    p.ink(0xFFFFFF, 1.0)
+    p.text(if won { "${k.lives} of 20 hearts left." } else { "You held ${k.wave} of $WAVES waves. Mix the towers and raise them." }, 360.0, 222.0, 16.0, 1.0)
+    if p.button(i, if !won { "TRY AGAIN" } else if last { "THE FIRST ROAD" } else { "NEXT ROAD" }, 270.0, 246.0, 180.0, 46.0, 0xD7142A) || i.pressed(night.pen.SPACE) { let to = if !won { k.map } else if last { 0 } else { k.map + 1 }; begin(mut k, to) }
+}
