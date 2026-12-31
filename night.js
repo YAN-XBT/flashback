@@ -320,7 +320,10 @@ function flash(files){
   const pick=document.createElement('input');pick.type='file';pick.multiple=true;pick.hidden=true;
   const say=el('p','','Drop your old .swf here'),d=el('div','slot',say),choose=el('button','go','CHOOSE A FILE'),sample=el('button','plain','or try our own sample'),fine=el('p','fine','It opens right here in your browser and is not sent anywhere. Played by Ruffle; many old games work, some do not. If the game came with more files, drop them all together.');
   d.append(choose,sample,fine,pick);const w=frame('swf','Your old .swf',d);w.root.classList.add('flash');
-  const other=el('button','again','ANOTHER FILE');other.hidden=true;w.root.append(other);
+  const other=el('button','again','ANOTHER FILE');other.hidden=true;const corner=el('div','corner');w.root.append(other,corner);
+  // It can be pulled to any size by the corner; a smaller browser window makes it smaller too.
+  let size=null;w.fit=()=>{if(!size)return;const rest=w.big?0:w.root.offsetHeight-d.offsetHeight;w.root.style.width=Math.max(300,Math.min(size[0],innerWidth-16))+'px';if(!w.big)d.style.height=Math.max(200,Math.min(size[1],innerHeight-BAR-rest-8))+'px'};
+  corner.onpointerdown=x=>{const a=w.root.offsetWidth-x.clientX,b=d.offsetHeight-x.clientY;corner.setPointerCapture(x.pointerId);corner.onpointermove=y=>{size=[y.clientX+a,y.clientY+b];w.fit()};corner.onpointerup=corner.onpointercancel=()=>corner.onpointermove=null};
   w.open=async files=>{
     files=[...files];const f=files.find(f=>/\.swf$/i.test(f.name))||files[0];if(!f)return;beside.clear();for(const x of files)beside.set(x.name.toLowerCase(),x);
     const bytes=new Uint8Array(await f.arrayBuffer()),mark=String.fromCharCode(...bytes.slice(0,3));

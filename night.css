@@ -158,7 +158,7 @@ hr{border:0;height:2px;background:#0c0708;border-bottom:1px solid #4a3337;margin
 .slot .fine{max-width:430px;padding:0 14px;font-size:12px;color:#a8a3a0}
 .slot ruffle-player{width:100%;height:100%;display:block}
 .flash .again{margin:6px 2px 2px;padding:6px 12px;box-shadow:var(--out);font-size:12px}
-.flash.big .slot{flex:1;height:auto;min-height:0}
+.flash.big .slot{flex:1;height:auto!important;min-height:0}
 .flash.big .again{align-self:flex-start}
 [data-drop]:after{content:"DROP IT";position:fixed;inset:0;z-index:940;display:grid;place-items:center;background:rgba(215,20,42,.82);font:400 min(26vw,60vh)/1 Anton,Impact,sans-serif;color:#fff;pointer-events:none}
 @media (pointer:coarse) and (orientation:portrait){.game.big .glass:after{content:"Turn your phone sideways: bigger picture, bigger buttons.";padding:0 20px;text-align:center;color:#a8a3a0}}
