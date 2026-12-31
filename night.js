@@ -121,6 +121,16 @@ function music(age){
   if(score.when<t-.2)score.when=t+.03;
   while(score.when<t+.14){sixteenth(score.at++,Math.max(score.when-t,0),age);score.when+=.1}
 }
+// Recorded music under a game: a loop, fetched when its game is first opened, well below the blows. It fades instead of stopping dead.
+// The file begins with the last half second of the loop, so the seam is never at the edge of the mp3.
+const BEDS={siege:{long:20.57143,loud:.4}},bed={id:'',at:null};
+function under(id){
+  if(hush||aired||!ear||ear.state!=='running'||!BEDS[id])id='';if(id===bed.id)return;const t=ear?.currentTime||0;
+  if(bed.at){const {s,g}=bed.at;g.gain.setTargetAtTime(0,t,.12);s.stop(t+.8);bed.at=null}
+  bed.id=id;if(!id)return;const b=BEDS[id];
+  const start=()=>{if(bed.id!==id||bed.at)return;const s=ear.createBufferSource(),g=ear.createGain(),t=ear.currentTime;s.buffer=b.tape;s.loop=true;s.loopStart=.5;s.loopEnd=.5+b.long;g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(b.loud,t+1.2);s.connect(g).connect(ear.destination);s.start(t,.5);bed.at={s,g}};
+  if(b.tape)start();else if(!b.asked){b.asked=true;reach('music/'+id+'.mp3').then(r=>{if(!r.ok)throw 0;return r.arrayBuffer()}).then(d=>new Promise((y,n)=>ear.decodeAudioData(d,y,n))).then(d=>{b.tape=d;start()}).catch(()=>{b.asked=false})}
+}
 // One note of a played instrument: it opens and closes like breath or a bow, and rings in the hall.
 function note(f,len,kind,loud,wait){
   const t=ear.currentTime+wait,g=ear.createGain(),l=ear.createBiquadFilter(),flute=kind==='flute',low=kind==='bass',end=t+len*(low?1.1:1.25);l.type='lowpass';l.Q.value=flute?.2:.8;
@@ -164,7 +174,7 @@ const back=$('back'),brush=back.getContext('2d');let BAR=44;
 function sharpen(c){const w=Math.round(Math.min(c.clientWidth*(devicePixelRatio||1),1800))||W;if(Math.abs(c.width-w)>1){c.width=w;c.height=Math.round(w*H/W)}}
 // Only the window in front plays; the others wait. With no game in front, the war on the wallpaper goes on.
 function loop(t){
-  requestAnimationFrame(loop);if(!e||!demo||t-last<5)return;const dt=Math.min((t-last)/1000,.05);last=t;
+  requestAnimationFrame(loop);if(!e||!demo||t-last<5)return;under(now?.id);const dt=Math.min((t-last)/1000,.05);last=t;
   if(now){
     sharpen(now.canvas);
     turn(now.pencil,now.id,now.p,{keys:keys|(mouse.down?65536:0),hit,mx:mouse.x,my:mouse.y,click:mouse.click,dt},now.canvas.width);hit=0;mouse.click=0;
