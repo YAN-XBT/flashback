@@ -1,0 +1,151 @@
+/// What flies, burns and shines in the battles: explosions, sparks, magic, coins. It is only for the eye; no rule asks it.
+namespace kit.fx
+
+pub const BOOM: u32 = 1
+pub const SPARK: u32 = 2
+pub const COIN: u32 = 3
+pub const MAGIC: u32 = 4
+pub const DUST: u32 = 5
+pub const BURNT: u32 = 6
+pub const METEOR: u32 = 7
+pub const HEAL: u32 = 8
+/// How long each of them is seen.
+const LONG: [f32; 9] = [0.0, 0.75, 0.2, 1.0, 0.45, 0.6, 11.0, 0.18, 0.8]
+
+@repr(C) @derive(Copy) pub struct One { kind: u32, t: f32, x: f32, y: f32, size: f32, much: f32 }
+@repr(C) @derive(Copy) pub struct Show { list: [One; 72], next: u32 }
+
+pub fn wipe(mut s: Show) { for i in 0..72 { s.list[i].kind = 0 } }
+
+pub fn add(mut s: Show, kind: u32, x: f32, y: f32, size: f32, much: f32) {
+    s.list[s.next.to_u64() % 72] = One { kind, t: 0.0, x, y, size, much }
+    s.next = (s.next + 1) % 72
+}
+
+/// An explosion and the black place it leaves at `floor`.
+pub fn boom(mut s: Show, x: f32, y: f32, floor: f32, size: f32) {
+    add(mut s, BURNT, x, floor, size * 0.8, 0.0)
+    add(mut s, BOOM, x, y, size, 0.0)
+}
+
+pub fn step(mut s: Show, dt: f32) {
+    for i in 0..72 {
+        if s.list[i].kind == 0 { continue }
+        s.list[i].t += dt
+        if s.list[i].t >= LONG[s.list[i].kind.to_u64()] { s.list[i].kind = 0 }
+    }
+}
+
+/// `low` draws what lies on the ground, otherwise what is in the air.
+pub fn draw(s: Show, mut p: kit.pen.Pen, cam: f32, low: bool) {
+    for o in s.list {
+        if o.kind == 0 || (o.kind == BURNT) != low { continue }
+        let x = o.x - cam
+        if x < -90.0 || x > 810.0 { continue }
+        let k = o.t / LONG[o.kind.to_u64()]
+        let z = o.size
+        if o.kind == BURNT {
+            let a = kit.pen.low((1.0 - k) * 2.0, 1.0)
+            p.ink(0x120A08, 0.42 * a)
+            p.pill(x - z, o.y - z * 0.22, z * 2.0, z * 0.44, z * 0.22)
+            p.pill(x - z * 0.6, o.y - z * 0.13, z * 1.2, z * 0.26, z * 0.13)
+            if k < 0.25 { p.shine(x, o.y, z, 0xFF5A1E, 0.5 * (1.0 - k * 4.0)) }
+        } else if o.kind == BOOM {
+            for i in 0..8 {
+                let q = i.to_f32()
+                let a = q * 0.785 + o.x
+                let r = z * (0.25 + k * (0.75 + 0.3 * std.f32.sin(q * 5.0)))
+                p.ink(0x2B2422, 0.62 * (1.0 - k))
+                p.dot(x + std.f32.cos(a) * r, o.y + std.f32.sin(a) * r * 0.8 - k * z * 0.9, z * (0.32 + k * 0.34))
+            }
+            if k < 0.5 {
+                let h = 1.0 - k * 2.0
+                p.shine(x, o.y, z * 3.2, 0xFF9A3C, 0.8 * h)
+                for i in 0..7 {
+                    let q = i.to_f32()
+                    let a = q * 0.9 + o.x * 3.0
+                    let r = z * (0.15 + k * 1.2)
+                    p.ink(0xFF6A1E, h)
+                    p.dot(x + std.f32.cos(a) * r, o.y + std.f32.sin(a) * r - k * z * 0.5, z * 0.42 * h + 1.0)
+                    p.ink(0xFFD23A, h)
+                    p.dot(x + std.f32.cos(a) * r * 0.7, o.y + std.f32.sin(a) * r * 0.7 - k * z * 0.5, z * 0.3 * h + 0.5)
+                }
+            }
+            if k < 0.09 { p.ink(0xFFF6D8, 1.0); p.dot(x, o.y, z * 0.6) }
+            if k < 0.6 { p.ink(0xFFF3D0, 0.7 * (1.0 - k / 0.6)); p.ring(x, o.y, z * (0.5 + k * 2.6), 3.5 * (1.0 - k)) }
+            for i in 0..6 {
+                let a = -2.8 + i.to_f32() * 0.5
+                let r = z * k * 3.0
+                let dx = x + std.f32.cos(a) * r
+                let dy = o.y + std.f32.sin(a) * r + k * k * z * 3.4
+                p.ink(if i % 2 == 0 { 0xFFB03A } else { 0x2B2422 }, 1.0 - k)
+                p.line(dx, dy, dx - std.f32.cos(a) * 5.0, dy - std.f32.sin(a) * 5.0, 2.4)
+            }
+        } else if o.kind == SPARK {
+            p.shine(x, o.y, z * 2.6, 0xFFE9A8, 0.7 * (1.0 - k))
+            p.ink(0xFFFFFF, 1.0 - k * 0.6)
+            for i in 0..5 {
+                let a = i.to_f32() * 1.257 + o.x
+                let r = z * (0.4 + k)
+                p.line(x + std.f32.cos(a) * r * 0.35, o.y + std.f32.sin(a) * r * 0.35, x + std.f32.cos(a) * r, o.y + std.f32.sin(a) * r, 2.2 * (1.0 - k) + 0.4)
+            }
+        } else if o.kind == COIN {
+            let y = o.y - k * 26.0
+            let a = kit.pen.low((1.0 - k) * 2.5, 1.0)
+            p.ink(0x1A1008, a)
+            p.text("+${o.much.to_u32()}", x + 6.0, y + 1.4, z, 0.0)
+            p.dot(x - 1.0, y - z * 0.34, z * 0.46)
+            p.ink(0xF6C52E, a)
+            p.dot(x - 1.0, y - z * 0.34, z * 0.34)
+            p.ink(0xFFE27A, a)
+            p.text("+${o.much.to_u32()}", x + 5.0, y, z, 0.0)
+        } else if o.kind == MAGIC {
+            p.shine(x, o.y, z * 2.4, 0xB35CFF, 0.9 * (1.0 - k))
+            p.ink(0xE9C4FF, 1.0 - k)
+            p.ring(x, o.y, z * (0.3 + k), 2.6 * (1.0 - k) + 0.4)
+            for i in 0..6 { let a = i.to_f32() * 1.047 + k * 3.0; p.dot(x + std.f32.cos(a) * z * (0.4 + k), o.y + std.f32.sin(a) * z * (0.4 + k), 2.4 * (1.0 - k) + 0.3) }
+        } else if o.kind == DUST {
+            p.ink(0xD8C8A8, 0.5 * (1.0 - k))
+            for i in 0..5 { let q = i.to_f32() - 2.0; p.dot(x + q * z * (0.3 + k * 0.5), o.y - k * z * 0.5 - std.f32.abs(q), z * (0.22 + k * 0.25)) }
+        } else if o.kind == METEOR {
+            let h = 1.0 - k
+            let mx = x - h * 90.0
+            let my = o.y - h * 230.0
+            p.shine(mx, my, 46.0, 0xFF7A1E, 0.8)
+            p.ink(0xFF7A1E, 0.55)
+            p.line(mx, my, mx - 26.0, my - 66.0, 9.0)
+            p.ink(0xFFD23A, 0.9)
+            p.line(mx, my, mx - 12.0, my - 30.0, 6.0)
+            p.ink(0x3A1A12, 1.0)
+            p.dot(mx, my, 6.5)
+            p.ink(0xFFF3C0, 1.0)
+            p.dot(mx + 1.5, my + 2.0, 4.0)
+        } else {
+            p.ink(0x7CFF8A, 1.0 - k)
+            for i in 0..4 { let q = i.to_f32() - 1.5; let hy = o.y - k * 26.0 - std.f32.abs(std.f32.sin(q * 5.0)) * 9.0; let hx = x + q * z * 0.45; p.line(hx - 3.0, hy, hx + 3.0, hy, 2.0); p.line(hx, hy - 3.0, hx, hy + 3.0, 2.0) }
+        }
+    }
+}
+
+/// A pressed metal plate for buttons.
+pub fn plate(mut p: kit.pen.Pen, x: f32, y: f32, w: f32, h: f32, c: u32, over: bool) {
+    p.ink(0x000000, 0.65)
+    p.pill(x - 2.0, y - 2.0, w + 4.0, h + 5.0, 7.0)
+    p.sheet(x, y, w, h)
+    p.ink(c, 1.0)
+    p.pill(x, y, w, h, 5.5)
+    p.press(4.0, -1.0, x, y)
+    p.ink(0xFFFFFF, if over { 0.8 } else { 0.4 })
+    p.line(x + 5.0, y + 1.6, x + w - 5.0, y + 1.6, 1.3)
+    if over { p.ink(0xFFFFFF, 0.18); p.pill(x, y, w, h, 5.5) }
+}
+
+/// The dark iron shelf under the picture.
+pub fn shelf(mut p: kit.pen.Pen, y: f32) {
+    p.sheet(0.0, y, 720.0, 440.0 - y)
+    p.ink(0x2C2529, 1.0)
+    p.rect(0.0, y, 720.0, 440.0 - y)
+    p.press(4.0, -0.9, 0.0, y)
+    p.ink(0xD7142A, 1.0)
+    p.rect(0.0, y - 1.0, 720.0, 2.4)
+}

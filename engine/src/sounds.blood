@@ -1,0 +1,36 @@
+/// Sounds to call with `p.sound(kit.sounds.COIN)`. The packer puts only those into the game that its source names.
+namespace kit.sounds
+
+pub const CLICK: f32 = 1.0
+pub const BOW: f32 = 2.0
+pub const COIN: f32 = 3.0
+pub const SWORD: f32 = 4.0
+pub const FALL: f32 = 5.0
+pub const BOOM: f32 = 6.0
+pub const READY: f32 = 7.0
+pub const BUILD: f32 = 8.0
+pub const SQUASH: f32 = 9.0
+pub const NO: f32 = 10.0
+pub const WIN: f32 = 11.0
+pub const LOSE: f32 = 12.0
+pub const HORN: f32 = 13.0
+pub const WHISTLE: f32 = 14.0
+pub const BIGBOOM: f32 = 15.0
+pub const RISE: f32 = 16.0
+pub const CANNON: f32 = 17.0
+pub const LASER: f32 = 18.0
+pub const CLUB: f32 = 19.0
+pub const STONE: f32 = 20.0
+pub const MUSKET: f32 = 21.0
+pub const RIFLE: f32 = 22.0
+pub const HEAVY: f32 = 23.0
+pub const MAGIC: f32 = 24.0
+pub const PICK: f32 = 25.0
+pub const ARROW: f32 = 26.0
+pub const ROCKS: f32 = 27.0
+pub const FIRE: f32 = 28.0
+pub const SLAP: f32 = 29.0
+pub const GLOW: f32 = 30.0
+pub const SLING: f32 = 31.0
+pub const PLANE: f32 = 32.0
+pub const BELL: f32 = 33.0

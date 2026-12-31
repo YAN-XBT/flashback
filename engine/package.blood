@@ -1,0 +1,1 @@
+Package { name: "kit", version: "0.1.0", ffi: Ffi { symbols: ["kit_*", "game_*", "game"] } }

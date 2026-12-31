@@ -28,6 +28,8 @@ pub const FOUR: u32 = 4096
 pub const Q: u32 = 8192
 pub const E: u32 = 16384
 pub const ESC: u32 = 32768
+/// The mouse button or a finger.
+pub const MOUSE: u32 = 65536
 
 pub fn In.held(i: In, k: u32) -> bool { i.keys & k != 0 }
 pub fn In.pressed(i: In, k: u32) -> bool { i.hit & k != 0 }

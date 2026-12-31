@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>{{TITLE}}</title>
+<style>
+html,body{margin:0;height:100%;background:#0b0708;overflow:hidden}
+body{display:grid;place-items:center}
+canvas{width:min(100vw,163.6364vh);aspect-ratio:720/440;display:block;touch-action:none}
+#sad{position:fixed;color:#f3e9dc;font:16px Verdana,sans-serif;margin:0}
+</style>
+</head>
+<body>
+<canvas id="game" width="720" height="440" tabindex="0" aria-label="{{TITLE}}"></canvas>
+<p id="sad" role="alert"></p>
+<script>const GAME="{{GAME}}",TAPES={{{TAPES}}};</script>
+<script>{{SOUND}}</script>
+<script>{{PLAY}}</script>
+</body>
+</html>

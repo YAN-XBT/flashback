@@ -1,20 +1,48 @@
 # FLASHBACK
 
-FLASHBACK is a small retro desktop that runs in your browser. It has three new games in the spirit of the Flash era, a radio, and a player for your own old `.swf` files.
+**A small engine for Flash-style browser games, written in [Blood](https://blood-lang.org), and three games made with it. You can make yours too.**
 
 ![The FLASHBACK desktop](docs/desktop.jpg)
 
-**[Play it in your browser](https://yan-xbt.github.io/flashback/)**
+**[Play the games](https://yan-xbt.github.io/flashback/)** · **[Download the engine](https://yan-xbt.github.io/flashback/flashback-engine.zip)** · **[How to make a game](engine/README.md)**
 
 ## Why
 
-Adobe ended support for Flash Player on December 31, 2020, and the browser games many of us grew up on stopped opening. This site came out on the same date six years later to bring that feeling back for New Year's night: a desktop full of icons, a double click, and a game that starts at once.
+Flash made it easy to build a game and share it: one file, one click, and it ran in the browser. Adobe ended support for Flash Player on December 31, 2020. Six years later to the day, this is a small tool to make games like that again.
 
-The second reason is [Blood](https://blood-lang.org), a young programming language. All three games are written in it, rules and pictures included, and together they take 152 KB compressed. The site shows what the language can do in a browser.
+- **You write one file** in Blood: rules, pictures and effects.
+- **You get one file back**, `game.html`, with the sounds inside. The example is 182 KB.
+- **It runs in a browser** with nothing to install. Send it to a friend or put it on any website.
 
-## The games
+FLASHBACK itself is the proof: a retro desktop with three games made with this engine, 152 KB together before sounds. It is not a copy of Flash and does not read `.swf` files. For those there is a separate window, see [below](#your-own-old-swf).
 
-The games are new. They are not copies of old ones, and there is no Flash inside them.
+## Make your own game
+
+![Coin Night, the example game](docs/coin-night.jpg)
+
+This is Coin Night, the example that comes with the engine: about 150 lines of Blood. **[Play it](https://yan-xbt.github.io/flashback/coin-night.html)**, then change it.
+
+1. [Download the engine](https://yan-xbt.github.io/flashback/flashback-engine.zip), or take the [`engine`](engine) folder from this repository.
+2. Install Blood 0.0.25 and `wasm-ld` (part of LLVM).
+3. Run `make.cmd` on Windows or `bash make.sh` elsewhere, and open `out/game.html`.
+4. Change `src/game.blood`.
+
+A red ball that rolls across the screen looks like this:
+
+```blood
+@export("game") pub fn frame(mut g: Game, mut p: kit.pen.Pen, i: kit.pen.In) {
+    p.clear()
+    g.x += 100.0 * i.dt
+    p.ink(0xD7142A, 1.0)
+    p.dot(g.x, 220.0, 30.0)
+}
+```
+
+The engine has shapes, textures, light, text, buttons, explosions and sparks, keyboard, mouse and touch, and a set of recorded sounds. The [guide](engine/README.md) lists everything. Made a game? Open an issue with a link, I would love to see it.
+
+## The games made with it
+
+All three are new games, not copies of old ones.
 
 ### Cave to Chrome
 
@@ -41,6 +69,8 @@ Dig gold, train an army, and break the red statue before they break yours. Miner
 **Controls:** `1` `2` `3` `4` train, `Q` retreat, `S` defend, `E` attack, arrow keys look around.
 
 ## Your own old .swf
+
+A bit of nostalgia next to the new games. This part is not our engine: old files are played by Ruffle.
 
 ![An old Flash game running in the window for your own .swf](docs/your-swf.jpg)
 
@@ -79,11 +109,17 @@ node tools/keep.js     # lets a plain player hold the three roads
 node tools/war.js      # plays whole battles, then presses random keys
 ```
 
+`python tools/engine.py` refreshes the `engine` folder and the download from the code of the games.
+
 To open it, serve the folder `site/`, for example `python -m http.server --directory site`.
 
 The headline font is Anton, under the SIL Open Font License (`site/anton-license.txt`). Sounds and radio tracks are CC0; thanks to their authors, listed in `site/sounds/CREDITS.md` and `site/radio/CREDITS.md`.
 
 Ruffle is an open Flash player that is not ours and is not written in Blood (`site/ruffle/`, MIT or Apache 2.0, build nightly-2026-12-31, unchanged). `site/sample.swf` is our own small test movie. Not affiliated with Adobe.
+
+## License
+
+MIT, see `LICENSE`. Ruffle, the font, the recordings and the music have their own licenses, named above and in the folders they are in.
 
 ## Author
 

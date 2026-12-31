@@ -1,0 +1,68 @@
+/// Puts the game, its sounds and the page into one HTML file. Run by make.sh and make.cmd, in the folder of the engine.
+namespace pack
+
+const SIGNS: str = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
+
+/// Bytes as text that may stand inside a page.
+fn base64(data: Vec<u8>) -> str {
+    let out = std.bytes.Bytes.with_capacity(data.len() / 3 * 4 + 4)
+    let i: u64 = 0
+    while i < data.len() {
+        let left = data.len() - i
+        let a = data[i].to_u32()
+        let b = if left > 1 { data[i + 1].to_u32() } else { 0 }
+        let c = if left > 2 { data[i + 2].to_u32() } else { 0 }
+        let n = a << 16 | b << 8 | c
+        out.push_byte(SIGNS.byte((n >> 18 & 63).to_u64()))
+        out.push_byte(SIGNS.byte((n >> 12 & 63).to_u64()))
+        out.push_byte(if left > 1 { SIGNS.byte((n >> 6 & 63).to_u64()) } else { 61 })
+        out.push_byte(if left > 2 { SIGNS.byte((n & 63).to_u64()) } else { 61 })
+        i += 3
+    }
+    out.to_str() ?? ""
+}
+
+fn upper(s: str) -> str {
+    let out = std.bytes.Bytes.new()
+    for i in 0..s.len() { let c = s.byte(i); out.push_byte(if c >= 97 && c <= 122 { c - 32 } else { c }) }
+    out.to_str() ?? ""
+}
+
+/// The value of `pub const TITLE: str = "..."` in the game.
+fn title(source: str) -> str {
+    for line in source.lines() {
+        if line.starts_with("pub const TITLE") {
+            let parts = line.split("\"")
+            if parts.len() > 2 { return parts[1].clone() }
+        }
+    }
+    "My game"
+}
+
+pub fn main() fails { std.sys.IoError, std.Malformed } {
+    provide { std.sys.Host } {
+        let source = ""
+        for f in std.sys.Fs.list("src")? {
+            if f.name.ends_with(".blood") && f.name != "sounds.blood" { source.push(std.sys.Fs.read_text("src/${f.name}")?) }
+        }
+        // sounds/coin1.mp3 and coin2.mp3 come along if the game says kit.sounds.COIN.
+        let tapes = ""
+        let files: Vec<str> = []
+        for f in std.sys.Fs.list("sounds")? { if f.name.ends_with(".mp3") { files.push(f.name.clone()) } }
+        files.sort()
+        let open = ""
+        for f in files {
+            let name = f[0..f.len() - 5].clone()
+            if !source.contains("sounds.${upper(name)}") { continue }
+            if name != open { if open != "" { tapes.push("],") }; tapes.push(name); tapes.push(":["); open = name.clone() }
+            tapes.push("\"")
+            tapes.push(base64(std.sys.Fs.read("sounds/$f")?))
+            tapes.push("\",")
+        }
+        if open != "" { tapes.push("]") }
+        let page = std.sys.Fs.read_text("page/page.html")?
+        let whole = page.replace("{{TITLE}}", title(source)).replace("{{GAME}}", base64(std.sys.Fs.read("out/game.wasm")?)).replace("{{{TAPES}}}", "{$tapes}").replace("{{SOUND}}", std.sys.Fs.read_text("page/sound.js")?).replace("{{PLAY}}", std.sys.Fs.read_text("page/play.js")?)
+        std.sys.write_text("out/game.html", whole)?
+        std.sys.Stdio.write_out("out/game.html is ready, ${(whole.len() + 1023) / 1024} KB. Open it in a browser or send it to a friend.\n")?
+    }
+}

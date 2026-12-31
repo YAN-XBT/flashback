@@ -1,0 +1,152 @@
+/// COIN NIGHT: catch the coins, mind the bombs. A small game to start from: change it until it is yours.
+namespace game
+
+/// The name in the browser tab.
+pub const TITLE: str = "Coin Night"
+
+const FLOOR: f32 = 380.0
+
+/// Something that falls. `bomb` is 1 for a bomb, 0 for a coin; `on` is 0 while the place is free.
+@repr(C) @derive(Copy) pub struct Thing { on: u32, bomb: u32, x: f32, y: f32, speed: f32 }
+
+/// Everything the game remembers from one frame to the next.
+@repr(C) @derive(Copy) pub struct Game {
+    /// 0 the title, 1 playing, 2 it is over.
+    phase: u32
+    seed: u32
+    score: u32
+    best: u32
+    hearts: u32
+    /// Where the basket is, how long this round has lasted, and when the next thing falls.
+    x: f32
+    t: f32
+    next: f32
+    things: [Thing; 24]
+    show: kit.fx.Show
+}
+
+fn begin(mut g: Game) {
+    g.phase = 1
+    g.score = 0
+    g.hearts = 3
+    g.x = 360.0
+    g.t = 0.0
+    g.next = 0.0
+    for k in 0..24 { g.things[k].on = 0 }
+}
+
+/// Lets one more thing fall, faster as time goes by.
+fn drop(mut g: Game) {
+    for k in 0..24 {
+        if g.things[k].on != 0 { continue }
+        let bomb: u32 = if kit.pen.luck(mut g.seed) < 0.3 { 1 } else { 0 }
+        let x = 40.0 + kit.pen.luck(mut g.seed) * 640.0
+        g.things[k] = Thing { on: 1, bomb, x, y: -20.0, speed: 130.0 + kit.pen.low(g.t * 3.0, 220.0) }
+        return
+    }
+}
+
+/// The rules: one step of `dt` seconds.
+fn step(mut g: Game, mut p: kit.pen.Pen, i: kit.pen.In, dt: f32) {
+    g.t += dt
+    if i.held(kit.pen.LEFT | kit.pen.A) { g.x -= 420.0 * dt }
+    if i.held(kit.pen.RIGHT | kit.pen.D) { g.x += 420.0 * dt }
+    if i.held(kit.pen.MOUSE) { g.x += kit.pen.clamp(i.mx - g.x, -620.0 * dt, 620.0 * dt) }
+    g.x = kit.pen.clamp(g.x, 40.0, 680.0)
+
+    g.next -= dt
+    if g.next <= 0.0 { drop(mut g); g.next = kit.pen.high(0.75 - g.t * 0.008, 0.28) }
+
+    for k in 0..24 {
+        let a = g.things[k]
+        if a.on == 0 { continue }
+        a.y += a.speed * dt
+        let caught = std.f32.abs(a.x - g.x) < 48.0 && a.y > FLOOR - 34.0 && a.y < FLOOR
+        if caught && a.bomb == 0 {
+            a.on = 0
+            g.score += 1
+            p.sound(kit.sounds.COIN)
+            kit.fx.add(mut g.show, kit.fx.COIN, a.x, a.y - 20.0, 12.0, 1.0)
+        } else if caught {
+            a.on = 0
+            g.hearts -= 1
+            p.sound(kit.sounds.BOOM)
+            kit.fx.boom(mut g.show, a.x, a.y, FLOOR, 60.0)
+            if g.hearts == 0 {
+                g.phase = 2
+                if g.score > g.best { g.best = g.score }
+                p.sound(kit.sounds.LOSE)
+            }
+        } else if a.y > FLOOR + 10.0 { a.on = 0 }
+        g.things[k] = a
+    }
+}
+
+/// The picture, from back to front.
+fn draw(g: Game, mut p: kit.pen.Pen) {
+    p.fade(0.0, 0.0, kit.pen.W, FLOOR, 0x12060C, 0x7A1024)
+    p.ink(0xF3E9DC, 1.0)
+    p.dot(590.0, 90.0, 38.0)
+    p.ink(0x2A0A12, 1.0)
+    for k in 0..9 { let x = k.to_f32() * 90.0; p.rect(x, 250.0 + (k * 37 % 60).to_f32(), 74.0, 200.0) }
+    p.fade(0.0, FLOOR, kit.pen.W, kit.pen.H - FLOOR, 0x1C0A0E, 0x080304)
+    kit.fx.draw(g.show, mut p, 0.0, true)
+
+    for a in g.things {
+        if a.on == 0 { continue }
+        if a.bomb == 0 {
+            p.ink(0x8A5A00, 1.0)
+            p.dot(a.x, a.y, 14.0)
+            p.ink(0xFFD23D, 1.0)
+            p.dot(a.x, a.y, 11.5)
+            p.ink(0xFFF3B0, 1.0)
+            p.dot(a.x - 3.5, a.y - 3.5, 3.5)
+        } else {
+            p.ink(0xF3E9DC, 1.0)
+            p.line(a.x + 7.0, a.y - 11.0, a.x + 13.0, a.y - 20.0, 3.0)
+            p.shine(a.x + 13.0, a.y - 21.0, 14.0, 0xFF9A2E, 0.9)
+            p.ink(0x0A0A0C, 1.0)
+            p.dot(a.x, a.y, 15.0)
+            p.ink(0xD7142A, 1.0)
+            p.ring(a.x, a.y, 15.0, 2.5)
+        }
+    }
+
+    // The basket is a shape with four corners.
+    p.ink(0xD7142A, 1.0)
+    p.shape(4)
+    p.point(g.x - 46.0, FLOOR - 32.0)
+    p.point(g.x + 46.0, FLOOR - 32.0)
+    p.point(g.x + 34.0, FLOOR)
+    p.point(g.x - 34.0, FLOOR)
+    p.ink(0xF3E9DC, 1.0)
+    p.pill(g.x - 50.0, FLOOR - 38.0, 100.0, 9.0, 4.0)
+    kit.fx.draw(g.show, mut p, 0.0, false)
+}
+
+@export("game_size") pub fn size() -> u32 { std.mem.size_of<Game>().to_u32() }
+
+/// Called once. The memory is all zeros before.
+@export("game_new") pub fn open(mut g: Game, seed: u32) { g.seed = seed | 1; g.x = 360.0 }
+
+/// Called for every frame, about 60 times a second.
+@export("game") pub fn frame(mut g: Game, mut p: kit.pen.Pen, i: kit.pen.In) {
+    p.clear()
+    kit.fx.step(mut g.show, i.dt)
+    if g.phase == 1 { step(mut g, mut p, i, i.dt) }
+    draw(g, mut p)
+    if g.phase == 1 {
+        p.ink(0xFFFFFF, 1.0)
+        p.text("COINS ${g.score}", 20.0, 34.0, 20.0, 0.0)
+        p.text("HEARTS ${g.hearts}", 700.0, 34.0, 20.0, 2.0)
+        return
+    }
+    p.ink(0x000000, 0.45)
+    p.rect(0.0, 0.0, kit.pen.W, kit.pen.H)
+    p.title(if g.phase == 0 { "COIN NIGHT" } else { "BOOM" }, 360.0, 160.0, 72.0, 0xFFFFFF)
+    p.ink(0xFFFFFF, 1.0)
+    p.text(if g.phase == 0 { "Catch the coins. Mind the bombs." } else { "Coins ${g.score}, best ${g.best}" }, 360.0, 200.0, 18.0, 1.0)
+    if p.button(i, if g.phase == 0 { "PLAY" } else { "AGAIN" }, 280.0, 230.0, 160.0, 48.0, 0xD7142A) || i.pressed(kit.pen.SPACE) { begin(mut g) }
+    p.ink(0xFFFFFF, 0.7)
+    p.text("arrows, A D or hold the mouse", 360.0, 312.0, 14.0, 1.0)
+}
