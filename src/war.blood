@@ -185,7 +185,7 @@ fn act(mut w: War, mut p: night.pen.Pen, i: u64, dt: f32) {
                 let before = u.work
                 u.work += dt
                 u.face = dir
-                if (before * 2.0).to_u32() != (u.work * 2.0).to_u32() && u.team == 0 && w.t > 1.0 { p.sound(9.0) }
+                if (before * 2.0).to_u32() != (u.work * 2.0).to_u32() && u.team == 0 && w.t > 1.0 { p.sound(25.0) }
                 if u.work > 1.9 { u.work = 0.0; u.load = 1.0 }
             }
         } else {
@@ -221,7 +221,7 @@ fn act(mut w: War, mut p: night.pen.Pen, i: u64, dt: f32) {
                 p.sound(2.0)
                 shoot(mut w, u, aim, if statue { FLOOR - 30.0 } else { FLOOR + w.units[foe.0].y - 24.0 })
             } else if far <= reach * 1.4 {
-                if statue { hit_statue(mut w, other, HURT[kind]); p.sound(6.0) } else {
+                if statue { hit_statue(mut w, other, HURT[kind]); p.sound(20.0) } else {
                     if u.kind == 4 {
                         w.shake = 0.12
                         night.fx.add(mut w.show, night.fx.DUST, u.x + u.face * 36.0, FLOOR + u.y, 26.0, 0.0)
@@ -229,7 +229,7 @@ fn act(mut w: War, mut p: night.pen.Pen, i: u64, dt: f32) {
                             let v = w.units[k]
                             if v.kind != 0 && v.team == other && std.f32.abs(v.x - u.x - u.face * 26.0) < 34.0 { strike(mut w, mut p, k, HURT[4]); w.units[k].x += u.face * 14.0 }
                         }
-                        p.sound(6.0)
+                        p.sound(27.0)
                     } else { strike(mut w, mut p, foe.0, HURT[kind]); p.sound(4.0) }
                 }
             }
@@ -321,7 +321,7 @@ pub fn step(mut w: War, mut p: night.pen.Pen, dt: f32, both: bool) {
                 if std.f32.abs(v.x - a.x) < 11.0 && a.y > foot - (if v.kind == 4 { 74.0f32 } else { 46.0 }) && a.y < foot + 4.0 { strike(mut w, mut p, k, HURT[3]); done = true; break }
             }
         }
-        if done { a.on = 0 } else if a.y > a.floor { a.on = 2 }
+        if done { a.on = 0; p.sound(26.0) } else if a.y > a.floor { a.on = 2 }
         w.arrows[i] = a
     }
     for i in 0..96 {

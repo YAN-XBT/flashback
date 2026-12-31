@@ -85,6 +85,8 @@ const GUARD: [f32; 3] = [55.0, 95.0, 165.0]
     last: u32
     nx: f32
     ny: f32
+    /// Where the men of each barracks gather; 0 means the road next to it.
+    posts: [[f32; 2]; 9]
 }
 
 fn far(x: f32, y: f32, x2: f32, y2: f32) -> f32 { std.f32.sqrt((x - x2) * (x - x2) + (y - y2) * (y - y2)) }
@@ -147,6 +149,7 @@ fn begin(mut k: Keep, map: u32) {
     for i in 0..48 { k.stains[i].life = 0.0 }
     for i in 0..20 { k.gone[i].on = 0 }
     night.fx.wipe(mut k.show)
+    k.posts = [[0.0, 0.0]; 9]
     let p = along(m, [420.0f32, 520.0, 500.0][m])
     k.men[0] = Man { on: 1, of: 20, x: p.0, y: p.1, px: p.0, py: p.1, hp: 260.0, most: 260.0, hurt: 17.0, cool: 0.0, walk: 0.0, face: 1.0, moving: 0.0, left: 0.0 }
 }
@@ -180,7 +183,7 @@ fn strike(mut k: Keep, mut p: night.pen.Pen, i: u64, much: f32, magic: bool) {
     puff(mut k, f.x, f.y - 12.0, if f.kind == 5 { 34 } else { 12 }, 0xC2121F, 120.0)
     k.stains[k.spot.to_u64() % 48] = Speck { life: 24.0, x: f.x, y: f.y + 1.0, vx: 0.0, vy: 0.0, size: if f.kind == 5 { 19.0 } else { 7.0 + night.pen.luck(mut k.seed) * 4.0 }, color: 0 }
     k.spot = (k.spot + 1) % 48
-    p.sound(if f.kind == 5 { 6.0 } else { 9.0 })
+    p.sound(if f.kind == 5 { 27.0 } else { 9.0 })
 }
 
 fn splash(mut k: Keep, mut p: night.pen.Pen, x: f32, y: f32, wide: f32, much: f32) {
@@ -220,6 +223,29 @@ fn aimed(k: Keep, x: f32, y: f32, wide: f32, sky: bool) -> u64 {
     best.0
 }
 
+fn post(k: Keep, i: u64) -> (f32, f32) {
+    if k.posts[i][0] > 0.0 { return (k.posts[i][0], k.posts[i][1]) }
+    let s = SPOTS[k.map.to_u64()][i]
+    let r = road(k.map.to_u64(), s[0], s[1])
+    (r.0, r.1)
+}
+
+/// The place on the road for a click there, and whether the men of this barracks may go so far.
+fn gather(k: Keep, i: u64, x: f32, y: f32) -> (f32, f32, bool) {
+    let s = SPOTS[k.map.to_u64()][i]
+    let r = road(k.map.to_u64(), x, y)
+    (r.0, r.1, r.2 < 34.0 && far(r.0, r.1, s[0], s[1]) <= FAR[1] && r.0 > 14.0 && r.0 < 706.0 && r.1 > 14.0 && r.1 < LOW - 12.0)
+}
+
+fn march(mut k: Keep, i: u64, x: f32, y: f32) {
+    k.posts[i] = [x, y]
+    for s in 0..3u64 {
+        let a = s.to_f32() * 2.09
+        k.men[1 + i * 3 + s].px = x + std.f32.cos(a) * 13.0
+        k.men[1 + i * 3 + s].py = y + std.f32.sin(a) * 10.0
+    }
+}
+
 fn towers(mut k: Keep, mut p: night.pen.Pen, dt: f32) {
     let m = k.map.to_u64()
     for i in 0..9 {
@@ -232,7 +258,7 @@ fn towers(mut k: Keep, mut p: night.pen.Pen, dt: f32) {
         t.cool -= dt
         if t.kind == 1 {
             // Three men stand on the road by the barracks; a fallen one is replaced.
-            let r = road(m, x, y)
+            let r = post(k, i)
             for s in 0..3u64 {
                 let at = 1 + i * 3 + s
                 if k.men[at].on != 0 { continue }
@@ -256,7 +282,7 @@ fn towers(mut k: Keep, mut p: night.pen.Pen, dt: f32) {
                     k.shots[s] = Shot { on: 1, kind: t.kind, foe: who.to_u32(), x, y: y - 50.0, fx: x, fy: y - 50.0, tx: ahead.0, ty: ahead.1, t: 0.0, time, hurt: SHOT[q][l] }
                     break
                 }
-                p.sound(if t.kind == 0 { 2.0 } else if t.kind == 2 { 18.0 } else { 17.0 })
+                p.sound(if t.kind == 0 { 2.0 } else if t.kind == 2 { 24.0 } else { 17.0 })
             }
         }
         k.towers[i] = t
@@ -337,7 +363,7 @@ fn fight(mut k: Keep, mut p: night.pen.Pen, dt: f32) {
                 k.lives -= TOLL[f.kind.to_u64()]
                 f.on = 0
                 k.shake = 0.2
-                p.sound(10.0)
+                p.sound(33.0)
             }
         }
         // The shaman heals the others.
@@ -397,7 +423,7 @@ pub fn step(mut k: Keep, mut p: night.pen.Pen, dt: f32) {
         if part >= 1.0 {
             s.on = 0
             if s.kind == 3 { splash(mut k, mut p, s.tx, s.ty, 42.0, s.hurt); p.sound(6.0) }
-            else { strike(mut k, mut p, s.foe.to_u64(), s.hurt, s.kind == 2); if s.kind == 2 { puff(mut k, s.tx, s.ty, 6, 0xC06BFF, 90.0); night.fx.add(mut k.show, night.fx.MAGIC, s.tx, s.ty, 15.0, 0.0) } }
+            else { strike(mut k, mut p, s.foe.to_u64(), s.hurt, s.kind == 2); if s.kind == 0 { p.sound(26.0) }; if s.kind == 2 { puff(mut k, s.tx, s.ty, 6, 0xC06BFF, 90.0); night.fx.add(mut k.show, night.fx.MAGIC, s.tx, s.ty, 15.0, 0.0) } }
         }
         k.shots[i] = s
     }
@@ -471,6 +497,7 @@ fn sell(mut k: Keep, i: u64) {
     let t = k.towers[i]
     k.gold += std.f32.floor(t.spent * 0.6)
     k.towers[i].kind = 9
+    k.posts[i] = [0.0, 0.0]
     if t.kind == 1 { for s in 0..3u64 { k.men[1 + i * 3 + s].on = 0 } }
 }
 
@@ -1229,12 +1256,12 @@ fn hands(mut k: Keep, mut p: night.pen.Pen, i: night.pen.In) {
         let t = k.towers[o]
         let q = if t.kind > 3 { 0u64 } else { t.kind.to_u64() }
         p.ink(0xFFFFFF, 0.75)
-        if t.kind <= 3 { p.ring(SPOTS[m][o][0], SPOTS[m][o][1], if t.kind == 1 { 58.0 } else { FAR[q] + t.level.to_f32() * 13.0 }, 2.0) }
+        if t.kind <= 3 { p.ring(SPOTS[m][o][0], SPOTS[m][o][1], if t.kind == 1 { FAR[1] } else { FAR[q] + t.level.to_f32() * 13.0 }, 2.0) }
         if t.kind > 3 {
             for n in 0..4u64 {
                 let bx = if n % 2 == 0 { x - 98.0 } else { x + 34.0 }
                 let by = if n < 2 { y - 58.0 } else { y + 24.0 }
-                if i.over(bx, by, 84.0, 38.0) { p.ink(0xFFFFFF, 0.6); p.ring(SPOTS[m][o][0], SPOTS[m][o][1], if n == 1 { 58.0 } else { FAR[n] }, 2.0) }
+                if i.over(bx, by, 84.0, 38.0) { p.ink(0xFFFFFF, 0.6); p.ring(SPOTS[m][o][0], SPOTS[m][o][1], FAR[n], 2.0) }
                 if chip(mut p, i, TITLES[n], "${PRICE[n][0].to_u32()}", bx, by, 84.0, k.gold >= PRICE[n][0], [0x3F7A33u32, 0x2F62B0, 0x6A46A8, 0x5B6069][n]) { used = true; if build(mut k, o, n.to_u32()) { p.sound(8.0); k.open = 99 } else { p.sound(10.0) } }
                 p.size(bx - 12.0, by + 34.0, 0.62, 0.62)
                 stand(k, mut p, Tower { kind: n.to_u32(), level: 0, cool: 0.0, spent: 0.0, gone: 1.0, turn: 1.0 }, bx - 12.0, by + 34.0)
@@ -1242,9 +1269,14 @@ fn hands(mut k: Keep, mut p: night.pen.Pen, i: night.pen.In) {
             }
         } else {
             let price = if t.level < 2 { PRICE[q][t.level.to_u64() + 1] } else { 0.0 }
-            if t.level < 2 { if chip(mut p, i, "RAISE", "${price.to_u32()}", x - 42.0, y - 76.0, 84.0, k.gold >= price, 0x2F8A2A) { used = true; if raise(mut k, o) { p.sound(7.0); k.open = 99 } else { p.sound(10.0) } } }
+            if t.level < 2 { if chip(mut p, i, "RAISE", "${price.to_u32()}", x - 42.0, y - 76.0, 84.0, k.gold >= price, 0x2F8A2A) { used = true; if raise(mut k, o) { p.sound(8.0); k.open = 99 } else { p.sound(10.0) } } }
             else { let _ = chip(mut p, i, TITLES[q], "best", x - 42.0, y - 76.0, 84.0, false, 0) }
             if chip(mut p, i, "SELL", "+${(t.spent * 0.6).to_u32()}", x - 42.0, y + 30.0, 84.0, true, 0x9C1420) { used = true; sell(mut k, o); p.sound(3.0); k.open = 99 }
+            if t.kind == 1 {
+                let at = post(k, o)
+                flag(mut p, at.0, at.1, k.t, 0x2F62B0)
+                if chip(mut p, i, "MOVE MEN", "where?", if x > 540.0 { x - 136.0 } else { x + 52.0 }, y - 23.0, 84.0, true, 0x2F62B0) { used = true; k.aim = 3; p.sound(1.0) }
+            }
         }
     }
     // The bar.
@@ -1272,10 +1304,26 @@ fn hands(mut k: Keep, mut p: night.pen.Pen, i: night.pen.In) {
     let below = if k.wave == 0 { "space" } else if ready { "${k.pause.to_u32() + 1} s, now: +${(k.pause * 1.5).to_u32()}" } else { "${waiting(k) + around(k)} left" }
     if chip(mut p, i, label, below, 580.0, 398.0, 132.0, ready, if std.f32.sin(k.t * 6.0) > 0.0 { 0xD7142A } else { 0xB00F22 }) || (ready && i.pressed(night.pen.SPACE)) { call(mut k, mut p) }
 
-    if k.aim != 0 && i.my < LOW && i.mx >= 0.0 { p.ink(if k.aim == 1 { 0xFF6A1E } else { 0x6FB0FF }, 0.9); p.ring(i.mx, i.my, if k.aim == 1 { 52.0 } else { 26.0 }, 3.0) }
+    if k.aim == 3 && k.open < 9 {
+        let o = k.open.to_u64()
+        p.ink(0x6FB0FF, 0.16)
+        p.dot(SPOTS[m][o][0], SPOTS[m][o][1], FAR[1])
+        p.ink(0xDCEBFF, 0.95)
+        p.ring(SPOTS[m][o][0], SPOTS[m][o][1], FAR[1], 2.4)
+        let to = gather(k, o, i.mx, i.my)
+        let at = post(k, o)
+        p.ink(0xDCEBFF, 0.6)
+        p.ring(at.0, at.1, 15.0, 2.0)
+        if i.mx >= 0.0 && i.my < LOW { if to.2 { flag(mut p, to.0, to.1, k.t, 0x2F62B0); p.ink(0x6FB0FF, 0.95); p.ring(to.0, to.1, 17.0, 3.0) } else { p.ink(0xFF3B47, 0.95); p.line(i.mx - 8.0, i.my - 8.0, i.mx + 8.0, i.my + 8.0, 3.5); p.line(i.mx + 8.0, i.my - 8.0, i.mx - 8.0, i.my + 8.0, 3.5) } }
+    } else if k.aim != 0 && i.my < LOW && i.mx >= 0.0 { p.ink(if k.aim == 1 { 0xFF6A1E } else { 0x6FB0FF }, 0.9); p.ring(i.mx, i.my, if k.aim == 1 { 52.0 } else { 26.0 }, 3.0) }
     if i.click != 0 && !used {
-        if k.aim == 1 { k.fx = i.mx; k.fy = i.my; k.fire = 1.8; fall(mut k); k.rain = 48.0; k.aim = 0; p.sound(14.0) }
-        else if k.aim == 2 {
+        if k.aim == 1 { k.fx = i.mx; k.fy = i.my; k.fire = 1.8; fall(mut k); k.rain = 48.0; k.aim = 0; p.sound(28.0) }
+        else if k.aim == 3 {
+            let o = k.open.to_u64()
+            let to = gather(k, o, i.mx, i.my)
+            if to.2 { march(mut k, o, to.0, to.1); puff(mut k, to.0, to.1, 7, 0x6FB0FF, 60.0); k.aim = 0; k.open = 99; p.sound(7.0) }
+            else if far(i.mx, i.my, SPOTS[m][o][0], SPOTS[m][o][1]) > FAR[1] + 12.0 { k.aim = 0; k.open = 99; p.sound(10.0) } else { p.sound(10.0) }
+        } else if k.aim == 2 {
             let r = road(m, i.mx, i.my)
             for n in 0..2u64 { let y = r.1 - 7.0 + n.to_f32() * 14.0; k.men[28 + n] = Man { on: 1, of: 30, x: r.0, y, px: r.0, py: y, hp: 70.0 + 45.0 * k.map.to_f32(), most: 70.0 + 45.0 * k.map.to_f32(), hurt: 7.0 + 4.0 * k.map.to_f32(), cool: 0.0, walk: 0.0, face: 1.0, moving: 0.0, left: 18.0 } }
             puff(mut k, r.0, r.1 - 8.0, 14, 0xE9DCC2, 90.0)
@@ -1292,8 +1340,8 @@ fn hands(mut k: Keep, mut p: night.pen.Pen, i: night.pen.In) {
     }
     let empty = true
     for t in k.towers { if t.kind <= 3 { empty = false } }
-    let help = if k.aim == 1 { "Click where the fire should fall." } else if k.aim == 2 { "Click the road to send two helpers." } else if empty { "Click a sign with a plus to build a tower." } else if k.wave == 0 { "Ready? Press START. Click the road to move the hero." } else if k.men[0].on == 0 { "The hero is back in ${k.back.to_u32() + 1} s." } else { "" }
-    if !help.is_empty() && k.open == 99 { p.ink(0x000000, 0.65); p.rect(190.0, 8.0, 340.0, 24.0); p.ink(0xFFFFFF, 1.0); p.text(help, 360.0, 24.0, 12.0, 1.0) }
+    let help = if k.aim == 1 { "Click where the fire should fall." } else if k.aim == 2 { "Click the road to send two helpers." } else if k.aim == 3 { "Click the road inside the circle: the men will stand there." } else if empty { "Click a sign with a plus to build a tower." } else if k.wave == 0 { "Ready? Press START. Click the road to move the hero." } else if k.men[0].on == 0 { "The hero is back in ${k.back.to_u32() + 1} s." } else { "" }
+    if !help.is_empty() && (k.open == 99 || k.aim == 3) { p.ink(0x000000, 0.65); p.pill(150.0, 8.0, 420.0, 24.0, 6.0); p.ink(0xFFFFFF, 1.0); p.text(help, 360.0, 24.0, 12.0, 1.0) }
 }
 
 @export("night_keep_size") pub fn size() -> u32 { std.mem.size_of<Keep>().to_u32() }

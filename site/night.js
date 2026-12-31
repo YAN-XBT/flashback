@@ -5,7 +5,7 @@ const $=id=>document.getElementById(id), W=720, H=440, body=document.body;
 const LIST=['ages','keep','siege','square','jelly'];
 const GAMES={
   ages:{name:'Cave to Chrome',what:'From clubs to mechs in one war. Kill, learn, evolve.',fn:'night_ages',keys:'<b>1</b><b>2</b><b>3</b> train &nbsp; <b>4</b> gun &nbsp; <b>Q</b> strike from above &nbsp; <b>E</b> evolve &nbsp; <b>←</b><b>→</b> look around',pads:[[['◀',1],['▶',2]]]},
-  keep:{name:'Bloody Defence',what:'Build towers, move the hero, let nobody through.',fn:'night_keep',keys:'click a sign to build &nbsp; click the road to move the hero &nbsp; <b>Q</b> fire rain <b>E</b> helpers <b>space</b> next wave',pads:[]},
+  keep:{name:'Bloody Defence',what:'Build towers, move the hero, let nobody through.',fn:'night_keep',keys:'click a sign to build &nbsp; click the road to move the hero &nbsp; soldiers: <b>MOVE MEN</b> &nbsp; <b>Q</b> fire rain <b>E</b> helpers <b>space</b> next wave',pads:[]},
   siege:{name:'Stick Siege',what:'Dig gold. Train stickmen. Break the red statue.',fn:'night_war',keys:'<b>1</b><b>2</b><b>3</b><b>4</b> train &nbsp; <b>Q</b> retreat <b>S</b> defend <b>E</b> attack &nbsp; <b>←</b><b>→</b> look around',pads:[[['◀',1],['▶',2]]]},
   square:{name:"Square's Bad Day",what:'Ten levels of dots that never stop. It counts your deaths.',fn:'night_square',keys:'<b>←</b><b>↑</b><b>↓</b><b>→</b> or <b>W</b><b>A</b><b>S</b><b>D</b>',pads:[[null,['▲',4],null,['◀',1],['▼',8],['▶',2]]]},
   jelly:{name:'Jelly Volley',what:'Two jellies, one net, one keyboard. Grab a friend.',fn:'night_jelly',keys:'red <b>A</b><b>W</b><b>D</b> &nbsp; green <b>←</b><b>↑</b><b>→</b> &nbsp; alone: either',pads:[[['◀',16],['▲',64],['▶',32]],[['◀',1],['▲',4],['▶',2]]]},
@@ -80,23 +80,31 @@ let ear=null,quiet=store.get('quiet',false);const heard={};
 function tone(f,to,len,kind='square',loud=.05,wait=0){
   const t=ear.currentTime+wait,o=ear.createOscillator(),a=ear.createGain();
   o.type=kind;o.frequency.setValueAtTime(f,t);o.frequency.exponentialRampToValueAtTime(Math.max(to,20),t+len);
-  a.gain.setValueAtTime(loud,t);a.gain.exponentialRampToValueAtTime(.0001,t+len);o.connect(a).connect(ear.destination);o.start(t);o.stop(t+len);
+  a.gain.setValueAtTime(loud,t);a.gain.exponentialRampToValueAtTime(.0001,t+len);o.connect(a).connect(desk||ear.destination);o.start(t);o.stop(t+len);
 }
-let hiss=null;
-function noise(len,freq,loud=.08,wait=0){
-  if(!hiss){hiss=ear.createBuffer(1,ear.sampleRate,ear.sampleRate);const d=hiss.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1}
-  const t=ear.currentTime+wait,s=ear.createBufferSource(),f=ear.createBiquadFilter(),a=ear.createGain();
-  s.buffer=hiss;f.type='bandpass';f.frequency.value=freq;a.gain.setValueAtTime(loud,t);a.gain.exponentialRampToValueAtTime(.0001,t+len);s.connect(f).connect(a).connect(ear.destination);s.start(t,Math.random()*.4,len);
+// What the games call by number. site/sound.js makes each of them in several takes.
+const SOUNDS=['','click','bow','coin','sword','fall','boom','ready','build','squash','no','win','lose','horn','whistle','bigboom','rise','cannon','laser','club','stone','musket','rifle','heavy','magic','pick','arrow','rocks','fire','slap','glow','sling','plane','bell'];
+const takes={},lastTake={};let desk=null,hall=null,voices=0;
+function takeOf(name,n){const key=name+n;if(takes[key])return takes[key];const o=FOLEY.take(name,n),b=ear.createBuffer(1,o.length,FOLEY.R);b.copyToChannel(o,0);return takes[key]=b}
+function setUp(){ // everything meets at one desk, which holds back the peaks when a battle gets loud
+  desk=ear.createDynamicsCompressor();desk.threshold.value=-14;desk.knee.value=10;desk.ratio.value=5;desk.attack.value=.002;desk.release.value=.16;desk.connect(ear.destination);
+  const n=ear.sampleRate*1.6|0,b=ear.createBuffer(2,n,ear.sampleRate);for(let c=0;c<2;c++){const d=b.getChannelData(c);let z=0;for(let i=0;i<n;i++){z+=((Math.random()*2-1)-z)*(.55-.4*i/n);d[i]=z*Math.exp(-i/n*6)}}
+  hall=ear.createConvolver();hall.buffer=b;const wet=ear.createGain();wet.gain.value=.5;hall.connect(wet).connect(desk);
+  // The takes are made in quiet moments, a few milliseconds at a time.
+  const list=Object.entries(FOLEY.MADE).flatMap(([k,m])=>Array.from({length:m[1]},(_,i)=>[k,i+1])).sort((a,b)=>a[1]-b[1]),soon=window.requestIdleCallback?f=>requestIdleCallback(f,{timeout:900}):f=>setTimeout(f,40),next=()=>{const x=list.shift();if(!x)return;takeOf(...x);soon(next)};soon(next);
 }
-const SOUNDS={
-  1:()=>tone(700,500,.05),2:()=>noise(.12,2600,.05),3:()=>{tone(990,990,.06);tone(1320,1320,.14,'square',.05,.06)},4:()=>noise(.08,4200,.07),
-  5:()=>tone(300,60,.25,'sawtooth',.05),6:()=>{noise(.18,320,.2);tone(120,40,.18,'triangle',.14)},7:()=>tone(440,660,.09),8:()=>tone(240,520,.13,'sine',.16),
-  9:()=>noise(.05,1900,.04),10:()=>tone(160,120,.14),11:()=>[523,659,784,1047].forEach((f,i)=>tone(f,f,.18,'square',.05,i*.11)),12:()=>[392,330,262,196].forEach((f,i)=>tone(f,f*.97,.26,'square',.05,i*.18)),
-  13:()=>{tone(196,196,.16,'sawtooth',.07);tone(294,294,.4,'sawtooth',.07,.15)},14:()=>{tone(880,440,.2);noise(.2,900,.05)},15:()=>{noise(.7,500+Math.random()*500,.16);noise(.5,2600,.03,.12)},16:()=>tone(80,900,.5,'sawtooth',.05),
-  17:()=>noise(.09,1300,.1),18:()=>tone(1500,300,.1,'square',.035),
-};
-function wakeEar(){if(!ear)try{ear=new(window.AudioContext||webkitAudioContext)()}catch{}if(ear?.state==='suspended')ear.resume()}
-function sound(id){if(quiet||!ear||ear.state!=='running')return;const t=performance.now();if(t-(heard[id]||-99)<45)return;heard[id]=t;SOUNDS[id]?.()}
+function strike(name,{wait=0,loud=1,bend=.06,wide=.35}={}){
+  const m=FOLEY.MADE[name];let n=1+Math.random()*m[1]|0;if(n===lastTake[name])n=n%m[1]+1;lastTake[name]=n;
+  const s=ear.createBufferSource(),g=ear.createGain();s.buffer=takeOf(name,n);s.playbackRate.value=1+(Math.random()*2-1)*bend;g.gain.value=loud;s.connect(g);
+  if(ear.createStereoPanner&&wide){const p=ear.createStereoPanner();p.pan.value=(Math.random()*2-1)*wide;g.connect(p).connect(desk)}else g.connect(desk);
+  voices++;s.onended=()=>voices--;s.start(ear.currentTime+wait);
+}
+function wakeEar(){if(!ear)try{ear=new(window.AudioContext||webkitAudioContext)()}catch{}if(ear&&!desk)setUp();if(ear?.state==='suspended')ear.resume()}
+function sound(id){
+  if(quiet||!ear||!desk||ear.state!=='running')return;const name=SOUNDS[id];if(!name)return;
+  const t=performance.now(),gap=t-(heard[id]||-9999);if(gap<55||(voices>22&&FOLEY.MADE[name][0]<1))return;heard[id]=t;
+  const alone=/win|lose|horn|rise|click|no|bell/.test(name);strike(name,{loud:alone?1:gap<160?.62:gap<400?.8:1,bend:alone?.01:.07,wide:alone?0:.4});
+}
 
 // ---- Music ----
 // The march of CAVE TO CHROME, our own tune. 69 is the A of 440 Hz; every age adds an instrument.
@@ -109,18 +117,26 @@ function music(age){
   if(score.when<t-.2)score.when=t+.03;
   while(score.when<t+.14){sixteenth(score.at++,Math.max(score.when-t,0),age);score.when+=.1}
 }
+// One note of a played instrument: it opens and closes like breath or a bow, and rings in the hall.
+function note(f,len,kind,loud,wait){
+  const t=ear.currentTime+wait,g=ear.createGain(),l=ear.createBiquadFilter(),flute=kind==='flute',low=kind==='bass',end=t+len*(low?1.1:1.25);l.type='lowpass';l.Q.value=flute?.2:.8;
+  const [a,b,c]=flute?[f*2,f*3.4,f*2.2]:low?[f*7,f*3,f*2]:[f*1.5,f*5.5,f*3];l.frequency.setValueAtTime(a,t);l.frequency.linearRampToValueAtTime(b,t+(low?.02:.07));l.frequency.linearRampToValueAtTime(c,end);
+  g.gain.setValueAtTime(.0001,t);g.gain.linearRampToValueAtTime(loud,t+(low?.008:.035));g.gain.linearRampToValueAtTime(loud*(low?.45:.75),t+len*.7);g.gain.linearRampToValueAtTime(.0001,end);
+  for(const d of flute?[1]:[.9965,1.0035]){const o=ear.createOscillator();o.type=flute?'triangle':'sawtooth';o.frequency.setValueAtTime(f*d*(flute?1:.985),t);o.frequency.linearRampToValueAtTime(f*d,t+.04);o.connect(l);o.start(t);o.stop(end+.02)}
+  l.connect(g);g.connect(desk);if(!low)g.connect(hall);
+}
 function sixteenth(n,w,age){
-  const s=n%16,bar=(n>>4)%8,round=(n>>7)%4,root=ROOTS[bar],third=MINOR[bar]?3:4;
+  const s=n%16,bar=(n>>4)%8,round=(n>>7)%4,root=ROOTS[bar],third=MINOR[bar]?3:4,hit=(name,loud)=>strike(name,{wait:w,loud,bend:.015,wide:.12});
   // Skins first, a real drum kit from gunpowder on.
-  if(s%8===0||s===6||(s===14&&bar%2))tone(age<2?115:150,42,.17,'sine',.24,w);
-  if(s%8===4)age<2?tone(210,120,.13,'triangle',.13,w):noise(.13,1900,.12,w);
-  if(age>0&&s%2===0)noise(.03,8000,s%4===2?.04:.02,w);
-  if(bar===7&&s>11)age<2?tone(190-(s-12)*22,90,.12,'triangle',.14,w):noise(.09,1500,.1,w);
-  if([0,3,4,6,8,11,12,14].includes(s))tone(hz(root),hz(root),.13,age<1?'triangle':age<4?'square':'sawtooth',age<1?.13:.042,w);
-  if(age>1){const c=[0,third,7,12,7,third,12,7][s%8]+root+24;tone(hz(c),hz(c),.08,age>3?'sawtooth':'square',.013,w)}
+  if(s%8===0||s===6||(s===14&&bar%2))hit('drum',s%8?.38:.55);
+  if(s%8===4)hit(age<2?'tom':'snare',.5);
+  if(age>1&&s%2===0)hit('hat',s%4===2?.5:.28);
+  if(bar===7&&s>11)hit(age<2?'tom':'snare',.3+(s-12)*.07);
+  if([0,3,4,6,8,11,12,14].includes(s))note(hz(root),.14,age<1?'flute':'bass',age<1?.1:.075,w);
+  if(age>1&&s%2===0){const c=[0,7,third,12][(s>>1)%4]+root+24;note(hz(c),.1,'brass',.011,w)}
   const v=s%2?'.':TUNE[bar][s>>1];if(v==='.'||round===3)return;
-  const f=hz(+v),long=TUNE[bar][(s>>1)+1]==='.'?.34:.17;tone(f,f,long,age<1?'triangle':'square',age<1?.12:.034,w);
-  if(age>2)tone(f*1.006,f*1.006,long,'sawtooth',.02,w);if(age>0&&round===2)tone(f/2,f/2,long,'triangle',.07,w);
+  const f=hz(+v),long=TUNE[bar][(s>>1)+1]==='.'?.34:.17;note(f,long,age<1?'flute':'brass',age<1?.13:.05,w);
+  if(age>2)note(f*1.4983,long,'brass',.018,w);if(age>0&&round===2)note(f/2,long,'brass',.05,w);
 }
 
 // ---- The games ----
@@ -185,7 +201,7 @@ $('wake').onclick=async()=>{
 function heartbeat(){if(quiet||!ear||ear.state!=='running')return;tone(70,38,.16,'sine',.5);tone(58,34,.2,'sine',.4,.17)}
 async function boot(){
   body.className='booting';const out=$('boot');let skip=false;const go=()=>skip=true;addEventListener('pointerdown',go);addEventListener('keydown',go);
-  for(const [s,ms] of [['BLOOD BIOS 0.0.25',260],['',60],['Looking for Flash Player ...... NOT FOUND',420],['Looking for Blood ............. OK',260],['Five games, '+weight+' ............. OK',260],['Homework ...................... IGNORED',380],['',60],['Starting FLASHBACK',420]]){out.textContent+=s+'\n';if(s&&!quiet&&ear?.state==='running')tone(1200,1200,.03,'square',.02);if(!skip)await wait(ms)}
+  for(const [s,ms] of [['BLOOD BIOS 0.0.25',260],['',60],['Looking for Flash Player ...... NOT FOUND',420],['Looking for Blood ............. OK',260],['Five games, '+weight+' ............. OK',260],['Homework ...................... IGNORED',380],['',60],['Starting FLASHBACK',420]]){out.textContent+=s+'\n';if(s&&!quiet&&ear?.state==='running')strike('click',{loud:.8});if(!skip)await wait(ms)}
   removeEventListener('pointerdown',go);removeEventListener('keydown',go);out.textContent='';
 }
 
@@ -264,7 +280,7 @@ function play(id){
   const at=x=>{const r=canvas.getBoundingClientRect();mouse.x=(x.clientX-r.left)/r.width*W;mouse.y=(x.clientY-r.top)/r.height*H};
   canvas.addEventListener('pointerdown',x=>{wakeEar();at(x);mouse.down=1;mouse.click=1;canvas.focus({preventScroll:true})});
   canvas.addEventListener('pointermove',x=>{if(now===w)at(x)});canvas.addEventListener('pointerleave',()=>{if(!mouse.down)mouse.x=mouse.y=-1});
-  w.fit();w.place(40);if(small())w.grow(true);front(w);sound(7);
+  w.fit();w.place(40);if(small())w.grow(true);front(w);sound(1);
 }
 function about(first){
   const d=el('div','paper');d.innerHTML='<h2>WRITTEN IN BLOOD</h2><p>Flash died on December 31, 2020. Blood brought the feeling back: five new games, <b class="kb"></b> together.</p><p class="how"></p><button class="go">PLAY CAVE TO CHROME</button><p class="fine">Every rule of the games is written in <a href="https://blood-lang.org">Blood</a>. New games, not the old ones, and no Flash inside them. No cookies, no counters; your progress stays in this browser. Old files are played by <a href="https://ruffle.rs">Ruffle</a>, an open Flash player that is not ours. Not affiliated with Adobe.</p>';

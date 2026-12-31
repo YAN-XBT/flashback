@@ -124,11 +124,11 @@ fn ball(mut j: Jelly, mut p: night.pen.Pen, dt: f32) {
             if j.last != k.to_u32() { j.rally += 1 }
             j.last = k.to_u32()
             j.aim = night.pen.luck(mut j.seed)
-            p.sound(8.0)
+            p.sound(29.0)
         }
     }
-    if j.bx < BALL { j.bx = BALL; j.vx = std.f32.abs(j.vx) * 0.95; p.sound(1.0) }
-    if j.bx > 720.0 - BALL { j.bx = 720.0 - BALL; j.vx = -std.f32.abs(j.vx) * 0.95; p.sound(1.0) }
+    if j.bx < BALL { j.bx = BALL; j.vx = std.f32.abs(j.vx) * 0.95; p.sound(29.0) }
+    if j.bx > 720.0 - BALL { j.bx = 720.0 - BALL; j.vx = -std.f32.abs(j.vx) * 0.95; p.sound(29.0) }
     // The net: its sides push out, its round top throws up.
     if j.by > NET_TOP {
         if std.f32.abs(j.bx - NET) < BALL + 5.0 { let right = j.bx > NET; j.bx = if right { NET + BALL + 5.0 } else { NET - BALL - 5.0 }; j.vx = std.f32.abs(j.vx) * 0.8 * if right { 1.0 } else { -1.0 } }

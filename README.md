@@ -14,7 +14,7 @@ These are not the old games and not Flash. Nothing was taken from them. No cooki
 
 ## How it works
 
-All rules, movement and pictures are in `src/` (Blood), built into one `night.wasm`. Each frame a game writes a list of shapes; `site/night.js` draws them, passes on keys and clicks, and makes the sounds.
+All rules, movement and pictures are in `src/` (Blood), built into one `night.wasm`. Each frame a game writes a list of shapes; `site/night.js` draws them, passes on keys and clicks, and plays the sounds, which `site/sound.js` makes from scratch: no recordings.
 
 ## Build and check
 
