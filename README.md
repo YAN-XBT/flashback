@@ -2,6 +2,10 @@
 
 Made by [YAN-XBT](https://github.com/YAN-XBT). Follow me on X: [@Yan_xbt](https://x.com/Yan_xbt)
 
+**[Play it in your browser](https://yan-xbt.github.io/flashback/)**. Nothing to install.
+
+![The FLASHBACK desktop](docs/desktop.jpg)
+
 Flash died on December 31, 2020. Blood brought it back: here are five new browser games in the old spirit, written in [Blood](https://blood-lang.org).
 
 - **Cave to Chrome**: one road, two bases, five ages from clubs to mechs. Kill, learn, evolve. With its own march.
@@ -12,13 +16,25 @@ Flash died on December 31, 2020. Blood brought it back: here are five new browse
 
 There is also **Night Radio**, a small player that keeps playing under the games. Add your own mp3 files or drop them on the page: they are played from your computer and are not sent anywhere.
 
+![Stick Siege](docs/stick-siege.jpg)
+
+## Your old .swf
+
+Still have an old Flash game on your disk? Drop the file on the page and it runs, played by [Ruffle](https://ruffle.rs). It stays on your computer and is not sent anywhere. Many old games work, some do not.
+
+![An old Flash game running in the window for your own .swf](docs/your-swf.jpg)
+
+In the picture: Age of War, opened from a file on the player's own computer. It belongs to its author and is not part of this site or this repository.
+
+## Midnight
+
 At midnight by your own clock there are fireworks, and the stickmen stop fighting. To see it early, open the page with `?midnight=10`.
 
 These are not the old games and not Flash. Nothing was taken from them. No cookies, no counters, no requests to other sites; progress stays in your browser.
 
 ## How it works
 
-All rules, movement and pictures are in `src/` (Blood), built into one `night.wasm`. Each frame a game writes a list of shapes; `site/night.js` draws them, passes on keys and clicks, and plays the sounds. Swords, bows, blasts and horns are real recordings, cut and layered by `tools/foley.py` (`site/sounds/CREDITS.md`); the music of Stick Siege is by mfcc (`site/music/CREDITS.md`); the march of Cave to Chrome, clicks and a few others are made by `site/night.js` and `site/sound.js`. The radio is `site/radio.js`; `tools/radio.py <folder>` puts songs on it.
+All rules, movement and pictures are in `src/` (Blood), built into one `night.wasm`. Each frame a game writes a list of shapes; `site/night.js` draws them, passes on keys and clicks, and plays the sounds. Swords, bows, blasts and horns are real recordings, cut and layered by `tools/foley.py` (`site/sounds/CREDITS.md`); the music of Stick Siege is by MFCC (`site/music/CREDITS.md`); the march of Cave to Chrome, clicks and a few others are made by `site/night.js` and `site/sound.js`. The radio is `site/radio.js`; `tools/radio.py <folder>` puts songs on it.
 
 ## Build and check
 
