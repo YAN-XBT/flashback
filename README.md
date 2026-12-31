@@ -35,7 +35,7 @@ node tools/jelly.js    # lets the computer play itself
 
 To open it, serve the folder `site/`, for example `python -m http.server --directory site`.
 
-The headline font is Anton, under the SIL Open Font License (`site/anton-license.txt`). All recordings are CC0; thanks to their authors, listed in `site/sounds/CREDITS.md`.
+The headline font is Anton, under the SIL Open Font License (`site/anton-license.txt`). All recordings are CC0; thanks to their authors, listed in `site/sounds/CREDITS.md` and `site/radio/CREDITS.md`.
 
 ## Your own old .swf
 

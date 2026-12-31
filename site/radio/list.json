@@ -1,1 +1,32 @@
-[]
+[
+ {
+  "file": "01.mp3",
+  "by": "Fupi",
+  "name": "Funky Disco Beats to Boogie Woogie to",
+  "len": 133
+ },
+ {
+  "file": "02.mp3",
+  "by": "HoliznaCC0",
+  "name": "Eat",
+  "len": 180
+ },
+ {
+  "file": "03.mp3",
+  "by": "Joth",
+  "name": "Funked Up",
+  "len": 66
+ },
+ {
+  "file": "04.mp3",
+  "by": "Of Far Different Nature",
+  "name": "Funky House",
+  "len": 69
+ },
+ {
+  "file": "05.mp3",
+  "by": "congusbongus",
+  "name": "Raspberry Jam",
+  "len": 175
+ }
+]
