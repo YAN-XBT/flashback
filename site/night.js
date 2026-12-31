@@ -70,6 +70,7 @@ function paint(g,v,n,text,quiet){
       g.globalAlpha=1;g.fillStyle=f;g.fillRect(0,0,w,h);g.restore();
       g=under;g.save();g.setTransform(1,0,0,1,0,0);g.globalAlpha=1;g.drawImage(sheet,0,0,w,h,l,t,w,h);g.restore();spot=null;i+=5;break}
     case 19:{const f=g.createLinearGradient(0,v[i+2],0,v[i+2]+v[i+4]),c=v[i+5],q=`${c>>16&255},${c>>8&255},${c&255}`;f.addColorStop(0,`rgba(${q},0)`);f.addColorStop(1,`rgba(${q},${v[i+6]})`);g.globalAlpha=1;g.fillStyle=f;g.fillRect(v[i+1],v[i+2],v[i+3],v[i+4]);i+=7;break}
+    case 20:{const r=Math.max(v[i+3],.1),c=v[i+4],q=`${c>>16&255},${c>>8&255},${c&255}`,f=g.createRadialGradient(v[i+1],v[i+2],0,v[i+1],v[i+2],r);f.addColorStop(0,`rgba(${q},1)`);f.addColorStop(.4,`rgba(${q},.42)`);f.addColorStop(1,`rgba(${q},0)`);g.globalAlpha=Math.min(Math.max(v[i+5],0),1);g.fillStyle=f;g.fillRect(v[i+1]-r,v[i+2]-r,r*2,r*2);i+=6;break}
     default:throw Error('unknown shape '+v[i]);
   }
 }

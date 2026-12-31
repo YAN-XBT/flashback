@@ -6,6 +6,8 @@ const MEN: u64 = 32
 const MAPS: u32 = 3
 const WAVES: u32 = 8
 const LOW: f32 = 392.0
+/// Where the big things that only stand there are: a mill, a camp and so on.
+const MARKS: [[[f32; 2]; 4]; 3] = [[[330.0, 80.0], [570.0, 346.0], [668.0, 356.0], [40.0, 358.0]], [[520.0, 78.0], [676.0, 72.0], [44.0, 72.0], [680.0, 188.0]], [[400.0, 78.0], [672.0, 356.0], [676.0, 240.0], [240.0, 360.0]]]
 const ROAD: [[[f32; 2]; 12]; 3] = [
     [[-20.0, 110.0], [170.0, 110.0], [230.0, 190.0], [150.0, 290.0], [260.0, 350.0], [430.0, 330.0], [450.0, 200.0], [560.0, 130.0], [740.0, 150.0], [740.0, 150.0], [740.0, 150.0], [740.0, 150.0]],
     [[360.0, -20.0], [360.0, 60.0], [160.0, 90.0], [100.0, 190.0], [230.0, 250.0], [420.0, 190.0], [610.0, 180.0], [640.0, 290.0], [460.0, 345.0], [230.0, 335.0], [-20.0, 350.0], [-20.0, 350.0]],
@@ -77,6 +79,12 @@ const GUARD: [f32; 3] = [55.0, 95.0, 165.0]
     specks: [Speck; 128]
     stains: [Speck; 48]
     spot: u32
+    show: night.fx.Show
+    /// Those who are falling right now; `cool` counts how long.
+    gone: [Foe; 20]
+    last: u32
+    nx: f32
+    ny: f32
 }
 
 fn far(x: f32, y: f32, x2: f32, y2: f32) -> f32 { std.f32.sqrt((x - x2) * (x - x2) + (y - y2) * (y - y2)) }
@@ -137,6 +145,8 @@ fn begin(mut k: Keep, map: u32) {
     for i in 0..48 { k.shots[i].on = 0 }
     for i in 0..128 { k.specks[i].life = 0.0 }
     for i in 0..48 { k.stains[i].life = 0.0 }
+    for i in 0..20 { k.gone[i].on = 0 }
+    night.fx.wipe(mut k.show)
     let p = along(m, [420.0f32, 520.0, 500.0][m])
     k.men[0] = Man { on: 1, of: 20, x: p.0, y: p.1, px: p.0, py: p.1, hp: 260.0, most: 260.0, hurt: 17.0, cool: 0.0, walk: 0.0, face: 1.0, moving: 0.0, left: 0.0 }
 }
@@ -158,9 +168,15 @@ fn strike(mut k: Keep, mut p: night.pen.Pen, i: u64, much: f32, magic: bool) {
     let real = if magic { much } else { much * (1.0 - ARMOR[f.kind.to_u64()]) }
     k.foes[i].hp -= real
     k.foes[i].sore = 0.1
+    let chest = f.y - [14.0f32, 10.0, 18.0, 31.0, 18.0, 34.0][f.kind.to_u64()]
+    if !magic { night.fx.add(mut k.show, night.fx.SPARK, f.x, chest, if f.kind == 5 { 12.0 } else { 7.5 }, 0.0) }
     if k.foes[i].hp > 0.0 { return }
     k.foes[i].on = 0
     k.gold += PAYS[f.kind.to_u64()]
+    night.fx.add(mut k.show, night.fx.COIN, f.x - 10.0, chest - 16.0, 12.0, PAYS[f.kind.to_u64()])
+    k.gone[k.last.to_u64() % 20] = Foe { cool: 0.0, sore: 0.0, held: 0, hp: f.most, ..f }
+    k.last = (k.last + 1) % 20
+    if f.kind == 5 { k.shake = 0.25; night.fx.add(mut k.show, night.fx.DUST, f.x, f.y, 34.0, 0.0) }
     puff(mut k, f.x, f.y - 12.0, if f.kind == 5 { 34 } else { 12 }, 0xC2121F, 120.0)
     k.stains[k.spot.to_u64() % 48] = Speck { life: 24.0, x: f.x, y: f.y + 1.0, vx: 0.0, vy: 0.0, size: if f.kind == 5 { 19.0 } else { 7.0 + night.pen.luck(mut k.seed) * 4.0 }, color: 0 }
     k.spot = (k.spot + 1) % 48
@@ -169,7 +185,8 @@ fn strike(mut k: Keep, mut p: night.pen.Pen, i: u64, much: f32, magic: bool) {
 
 fn splash(mut k: Keep, mut p: night.pen.Pen, x: f32, y: f32, wide: f32, much: f32) {
     for i in 0..MOST { let f = k.foes[i]; if f.on != 0 && f.kind != 3 && far(f.x, f.y, x, y) < wide { strike(mut k, mut p, i, much, false) } }
-    puff(mut k, x, y - 4.0, 10, 0xFFA83A, 130.0)
+    puff(mut k, x, y - 4.0, 10, 0xFFA83A, 150.0)
+    night.fx.boom(mut k.show, x, y - 7.0, y + 1.0, wide * 0.52)
 }
 
 fn send(mut k: Keep, kind: u32) {
@@ -230,6 +247,7 @@ fn towers(mut k: Keep, mut p: night.pen.Pen, dt: f32) {
             if who < MOST {
                 let f = k.foes[who]
                 t.cool = REST[q]
+                if t.kind == 3 { night.fx.add(mut k.show, night.fx.SPARK, x + if f.x > x { 16.0 } else { -16.0 }, y - 42.0, 15.0, 0.0) } else if t.kind == 2 { night.fx.add(mut k.show, night.fx.MAGIC, x, y - 56.0, 9.0, 0.0) }
                 t.turn = if f.x > x { 1.0 } else { -1.0 }
                 for s in 0..48 {
                     if k.shots[s].on != 0 { continue }
@@ -325,13 +343,20 @@ fn fight(mut k: Keep, mut p: night.pen.Pen, dt: f32) {
         // The shaman heals the others.
         if f.kind == 4 && f.cool <= 0.0 && f.held == 0 {
             f.cool = 2.2
-            for q in 0..MOST { let o = k.foes[q]; if q != i && o.on != 0 && far(o.x, o.y, f.x, f.y) < 70.0 { k.foes[q].hp = night.pen.low(o.hp + 14.0 + o.most * 0.06, o.most) } }
+            for q in 0..MOST { let o = k.foes[q]; if q != i && o.on != 0 && far(o.x, o.y, f.x, f.y) < 70.0 { night.fx.add(mut k.show, night.fx.HEAL, o.x, o.y - 14.0, 15.0, 0.0); k.foes[q].hp = night.pen.low(o.hp + 14.0 + o.most * 0.06, o.most) } }
             puff(mut k, f.x, f.y - 26.0, 6, 0x7CFF8A, 60.0)
         }
         let hp = k.foes[i].hp
         k.foes[i] = f
         k.foes[i].hp = hp
     }
+}
+
+/// Where the next piece of the fire rain comes down.
+fn fall(mut k: Keep) {
+    k.nx = k.fx + (night.pen.luck(mut k.seed) - 0.5) * 76.0
+    k.ny = k.fy + (night.pen.luck(mut k.seed) - 0.5) * 52.0
+    if k.fire > 0.18 { night.fx.add(mut k.show, night.fx.METEOR, k.nx, k.ny, 10.0, 0.0) }
 }
 
 pub fn step(mut k: Keep, mut p: night.pen.Pen, dt: f32) {
@@ -358,7 +383,7 @@ pub fn step(mut k: Keep, mut p: night.pen.Pen, dt: f32) {
     fight(mut k, mut p, dt)
     if k.men[0].on == 0 {
         k.back -= dt
-        if k.back <= 0.0 { let m = k.men[0]; k.men[0] = Man { on: 1, hp: m.most, x: m.px, y: m.py, left: 0.0, ..m }; puff(mut k, m.px, m.py - 10.0, 16, 0xFFE27A, 110.0); p.sound(7.0) }
+        if k.back <= 0.0 { let m = k.men[0]; k.men[0] = Man { on: 1, hp: m.most, x: m.px, y: m.py, left: 0.0, ..m }; puff(mut k, m.px, m.py - 10.0, 16, 0xFFE27A, 110.0); night.fx.add(mut k.show, night.fx.HEAL, m.px, m.py - 10.0, 24.0, 0.0); p.sound(7.0) }
     }
     for i in 0..48 {
         let s = k.shots[i]
@@ -372,7 +397,7 @@ pub fn step(mut k: Keep, mut p: night.pen.Pen, dt: f32) {
         if part >= 1.0 {
             s.on = 0
             if s.kind == 3 { splash(mut k, mut p, s.tx, s.ty, 42.0, s.hurt); p.sound(6.0) }
-            else { strike(mut k, mut p, s.foe.to_u64(), s.hurt, s.kind == 2); if s.kind == 2 { puff(mut k, s.tx, s.ty, 4, 0xC06BFF, 70.0) } }
+            else { strike(mut k, mut p, s.foe.to_u64(), s.hurt, s.kind == 2); if s.kind == 2 { puff(mut k, s.tx, s.ty, 6, 0xC06BFF, 90.0); night.fx.add(mut k.show, night.fx.MAGIC, s.tx, s.ty, 15.0, 0.0) } }
         }
         k.shots[i] = s
     }
@@ -380,10 +405,12 @@ pub fn step(mut k: Keep, mut p: night.pen.Pen, dt: f32) {
         let before = (k.fire / 0.18).to_u32()
         k.fire -= dt
         if night.pen.high(k.fire / 0.18, 0.0).to_u32() != before {
-            let x = k.fx + (night.pen.luck(mut k.seed) - 0.5) * 76.0
-            let y = k.fy + (night.pen.luck(mut k.seed) - 0.5) * 52.0
+            let x = k.nx
+            let y = k.ny
+            fall(mut k)
             for i in 0..MOST { let f = k.foes[i]; if f.on != 0 && far(f.x, f.y, x, y) < 48.0 { strike(mut k, mut p, i, 30.0 + 12.0 * k.map.to_f32(), true) } }
             puff(mut k, x, y, 12, 0xFF7A1E, 150.0)
+            night.fx.boom(mut k.show, x, y - 5.0, y, 25.0)
             k.shake = 0.08
             p.sound(6.0)
         }
@@ -399,6 +426,9 @@ pub fn step(mut k: Keep, mut p: night.pen.Pen, dt: f32) {
 }
 
 fn dust(mut k: Keep, dt: f32) {
+    night.fx.step(mut k.show, dt)
+    for i in 0..20 { if k.gone[i].on != 0 { k.gone[i].cool += dt; if k.gone[i].cool > 1.1 { k.gone[i].on = 0 } } }
+    if k.phase != 1 && k.shake > 0.0 { k.shake -= dt }
     for i in 0..48 { if k.stains[i].life > 0.0 { k.stains[i].life -= dt } }
     for i in 0..128 {
         if k.specks[i].life <= 0.0 { continue }
@@ -417,6 +447,7 @@ fn build(mut k: Keep, i: u64, kind: u32) -> bool {
     k.gold -= price
     k.towers[i] = Tower { kind, level: 0, cool: 0.4, spent: price, gone: 0.0, turn: 1.0 }
     puff(mut k, SPOTS[k.map.to_u64()][i][0], SPOTS[k.map.to_u64()][i][1], 14, 0xD9C8A8, 90.0)
+    night.fx.add(mut k.show, night.fx.DUST, SPOTS[k.map.to_u64()][i][0], SPOTS[k.map.to_u64()][i][1], 34.0, 0.0)
     true
 }
 
@@ -431,6 +462,8 @@ fn raise(mut k: Keep, i: u64) -> bool {
     k.towers[i] = t
     if t.kind == 1 { for s in 0..3u64 { let m = k.men[1 + i * 3 + s]; if m.on != 0 { k.men[1 + i * 3 + s] = Man { hp: GUARD[t.level.to_u64()], most: GUARD[t.level.to_u64()], hurt: SHOT[1][t.level.to_u64()], ..m } } } }
     puff(mut k, SPOTS[k.map.to_u64()][i][0], SPOTS[k.map.to_u64()][i][1] - 20.0, 16, 0xFFE27A, 110.0)
+    night.fx.add(mut k.show, night.fx.SPARK, SPOTS[k.map.to_u64()][i][0], SPOTS[k.map.to_u64()][i][1] - 30.0, 34.0, 0.0)
+    night.fx.add(mut k.show, night.fx.DUST, SPOTS[k.map.to_u64()][i][0], SPOTS[k.map.to_u64()][i][1], 30.0, 0.0)
     true
 }
 
@@ -984,8 +1017,94 @@ fn tree(mut p: night.pen.Pen, m: u64, x: f32, y: f32, z: f32, t: f32) {
     p.edge = 0.0
 }
 
+/// Big things that make each road a place of its own.
+fn landmark(k: Keep, mut p: night.pen.Pen, i: u64, x: f32, y: f32) {
+    let m = k.map
+    p.ink(0x000000, 0.25)
+    p.pill(x - 28.0, y - 4.0, 56.0, 11.0, 5.5)
+    for edge in [1.5f32, 0.0] {
+        p.edge = edge
+        if edge == 0.0 { p.sheet(x - 50.0, y - 84.0, 100.0, 94.0) }
+        if m == 0 && i == 0 {
+            p.ink(0xE9DCC2, 1.0)
+            p.shape(4); p.point(x - 17.0, y); p.point(x - 10.0, y - 44.0); p.point(x + 10.0, y - 44.0); p.point(x + 17.0, y)
+            p.ink(0xB5452E, 1.0)
+            p.tri(x - 14.0, y - 43.0, x + 14.0, y - 43.0, x, y - 60.0)
+            p.ink(0x5A3A22, 1.0); p.pill(x - 5.0, y - 15.0, 10.0, 15.0, 4.0)
+            p.ink(0x3E5F7A, 1.0); p.rect(x - 3.0, y - 31.0, 6.0, 7.0)
+            for q in 0..4 {
+                let a = k.t * 0.7 + q.to_f32() * 1.5708
+                let c = std.f32.cos(a)
+                let s = std.f32.sin(a)
+                p.ink(0xF6EFE0, 1.0)
+                p.shape(4); p.point(x + c * 7.0, y - 46.0 + s * 7.0); p.point(x + c * 32.0, y - 46.0 + s * 32.0); p.point(x + c * 32.0 - s * 9.0, y - 46.0 + s * 32.0 + c * 9.0); p.point(x + c * 9.0 - s * 9.0, y - 46.0 + s * 9.0 + c * 9.0)
+                p.ink(0x6B4424, 1.0); p.line(x, y - 46.0, x + c * 33.0, y - 46.0 + s * 33.0, 2.4)
+            }
+            p.ink(0x3A2416, 1.0); p.dot(x, y - 46.0, 3.4)
+        } else if (m == 0 && i == 1) || (m == 1 && i == 3) {
+            // A tent and a fire.
+            p.ink(if m == 0 { 0xC8503C } else { 0x3F74C0 }, 1.0); p.tri(x - 36.0, y, x + 6.0, y, x - 15.0, y - 33.0)
+            p.ink(if m == 0 { 0xE8C9A0 } else { 0xDCE8F0 }, 1.0); p.tri(x - 24.0, y, x - 8.0, y, x - 15.0, y - 33.0)
+            p.ink(0x2A1810, 1.0); p.tri(x - 19.0, y, x - 11.0, y, x - 15.0, y - 18.0)
+            p.ink(0x5A3A22, 1.0); p.line(x + 11.0, y + 1.0, x + 29.0, y - 4.0, 5.0); p.line(x + 11.0, y - 4.0, x + 29.0, y + 1.0, 5.0)
+        } else if i == 2 && m == 0 || i == 1 && m == 1 {
+            p.ink(if m == 0 { 0xD9BC92 } else { 0x7A5230 }, 1.0); p.rect(x - 23.0, y - 25.0, 46.0, 26.0)
+            p.ink(if m == 0 { 0xB5452E } else { 0xF4F9FC }, 1.0); p.shape(4); p.point(x - 30.0, y - 23.0); p.point(x - 18.0, y - 45.0); p.point(x + 18.0, y - 45.0); p.point(x + 30.0, y - 23.0)
+            p.ink(0x4A2F1A, 1.0); p.pill(x - 5.0, y - 17.0, 11.0, 18.0, 2.0)
+            p.ink(0xFFC24A, 1.0); p.rect(x - 18.0, y - 17.0, 8.0, 8.0); p.rect(x + 11.0, y - 17.0, 8.0, 8.0)
+            p.ink(0x857C70, 1.0); p.rect(x + 9.0, y - 54.0, 8.0, 14.0)
+        } else if m == 0 {
+            for q in [(-16.0f32, 0.0f32), (14.0, 2.0), (0.0, -14.0)] { p.ink(0xE8B84A, 1.0); p.pill(x + q.0 - 14.0, y + q.1 - 17.0, 28.0, 18.0, 8.0); if edge == 0.0 { p.ink(0xA87A22, 1.0); p.ring(x + q.0, y + q.1 - 8.0, 5.0, 1.4); p.line(x + q.0 - 9.0, y + q.1 - 14.0, x + q.0 - 9.0, y + q.1 - 2.0, 1.4) } }
+        } else if m == 1 && i == 0 {
+            p.ink(0xFFFFFF, 1.0); p.dot(x, y - 11.0, 14.0); p.dot(x, y - 32.0, 10.5); p.dot(x, y - 48.0, 8.0)
+            p.ink(0x5A3A22, 1.0); p.line(x - 9.0, y - 34.0, x - 22.0, y - 43.0, 2.4); p.line(x + 9.0, y - 34.0, x + 22.0, y - 45.0, 2.4)
+            p.ink(0xD7142A, 1.0); p.line(x - 7.0, y - 40.5, x + 7.0, y - 40.5, 4.4); p.line(x + 5.0, y - 40.0, x + 8.0, y - 29.0, 4.0)
+            p.ink(0x17181C, 1.0); p.rect(x - 10.0, y - 56.0, 20.0, 3.0); p.rect(x - 6.5, y - 67.0, 13.0, 12.0)
+            p.ink(0xF08A2A, 1.0); p.tri(x, y - 50.0, x, y - 46.0, x + 11.0, y - 47.0)
+            if edge == 0.0 { p.ink(0x17181C, 1.0); p.dot(x - 3.0, y - 50.0, 1.4); p.dot(x + 3.0, y - 50.0, 1.4); p.dot(x, y - 31.0, 1.6); p.dot(x, y - 25.0, 1.6) }
+        } else if m == 1 {
+            // The tree of this night.
+            p.ink(0x5A3A22, 1.0); p.rect(x - 4.0, y - 10.0, 8.0, 11.0)
+            for q in 0..4 { let r = q.to_f32(); p.ink(if q % 2 == 0 { 0x1F6B45 } else { 0x2A7E52 }, 1.0); p.tri(x - 28.0 + r * 5.6, y - 8.0 - r * 14.0, x + 28.0 - r * 5.6, y - 8.0 - r * 14.0, x, y - 32.0 - r * 14.0) }
+        } else if i == 1 || i == 2 {
+            // What is left of something very big.
+            p.ink(0xE8DCC4, 1.0)
+            for q in 0..4 { let r = q.to_f32() * 12.0; p.line(x - 4.0 + r, y, x - 9.0 + r, y - 17.0 + r * 0.16, 4.0); p.line(x - 9.0 + r, y - 17.0 + r * 0.16, x - 1.0 + r, y - 28.0 + r * 0.3, 3.4) }
+            p.shape(7); p.point(x - 40.0, y); p.point(x - 42.0, y - 12.0); p.point(x - 32.0, y - 24.0); p.point(x - 17.0, y - 22.0); p.point(x - 12.0, y - 10.0); p.point(x - 17.0, y - 2.0); p.point(x - 26.0, y + 1.0)
+            p.tri(x - 28.0, y - 22.0, x - 20.0, y - 22.0, x - 14.0, y - 38.0)
+            p.ink(0x1A100E, 1.0); p.dot(x - 28.0, y - 13.0, 4.2)
+            if edge == 0.0 { for q in 0..4 { p.line(x - 40.0 + q.to_f32() * 4.6, y - 4.0, x - 40.0 + q.to_f32() * 4.6, y + 1.0, 1.4) } }
+        } else {
+            // A small mountain that smokes.
+            p.ink(0x8A5644, 1.0); p.shape(6); p.point(x - 40.0, y); p.point(x - 22.0, y - 29.0); p.point(x - 11.0, y - 46.0); p.point(x + 11.0, y - 46.0); p.point(x + 24.0, y - 26.0); p.point(x + 40.0, y)
+            p.ink(0xFF6A1E, 1.0); p.pill(x - 10.0, y - 48.0, 20.0, 6.0, 3.0); p.line(x - 3.0, y - 45.0, x - 7.0, y - 27.0, 5.0); p.line(x - 7.0, y - 27.0, x - 3.0, y - 13.0, 4.0); p.line(x + 6.0, y - 45.0, x + 11.0, y - 30.0, 3.6)
+            if edge == 0.0 { p.ink(0xFFD23A, 1.0); p.line(x - 3.0, y - 45.0, x - 7.0, y - 27.0, 2.0) }
+        }
+    }
+    p.press(if m == 1 && i <= 0 { 0.0 } else if m == 2 { 2.0 } else { 1.0 }, 0.9, x, y)
+    if (m == 0 && i == 1) || (m == 1 && i == 3) {
+        let fx = x + 20.0
+        let w = std.f32.sin(k.t * 11.0) * 2.0
+        p.shine(fx, y - 9.0, 40.0 + w * 2.0, 0xFF8A2E, 0.6)
+        p.ink(0xFF6A1E, 1.0); p.shape(5); p.point(fx - 7.0, y - 3.0); p.point(fx - 5.0, y - 14.0 - w); p.point(fx + w, y - 24.0); p.point(fx + 5.0, y - 13.0 + w); p.point(fx + 7.0, y - 3.0)
+        p.ink(0xFFD23A, 1.0); p.tri(fx - 4.0, y - 3.0, fx + 4.0, y - 3.0, fx + w * 0.5, y - 15.0)
+    }
+    if (m == 0 && i == 2) || (m == 1 && i == 1) || (m == 2 && (i == 0 || i == 3)) {
+        let sx = if m == 2 { x } else { x + 13.0 }
+        let sy = if m == 2 { y - 48.0 } else { y - 55.0 }
+        if m == 2 { p.shine(x, sy, 32.0, 0xFF6A1E, 0.7) } else { p.shine(x - 14.0, y - 13.0, 16.0, 0xFFB03A, 0.6); p.shine(x + 15.0, y - 13.0, 16.0, 0xFFB03A, 0.6) }
+        for q in 0..5 { let r = (k.t * 0.25 + q.to_f32() * 0.2) % 1.0; p.ink(if m == 2 { 0x2A2220 } else { 0xE8E8E8 }, 0.45 * (1.0 - r)); p.dot(sx + r * 15.0, sy - r * 34.0, 3.0 + r * 7.0) }
+    }
+    if m == 1 && i == 2 {
+        for q in 0..13 { let r = q.to_f32(); let h = r * 4.1; let on = std.f32.sin(k.t * 3.0 + r * 1.7) > -0.2; let c = [0xFFD23Au32, 0xFF3B47, 0x6FD0FF, 0xFF7AD0][q % 4]; let bx = x + std.f32.sin(r * 2.3) * (21.0 - h * 0.34); if on { p.shine(bx, y - 11.0 - h, 8.0, c, 0.8) }; p.ink(c, 1.0); p.dot(bx, y - 11.0 - h, 1.9) }
+        p.shine(x, y - 76.0, 20.0, 0xFFE27A, 0.8)
+        p.ink(0xFFE27A, 1.0); p.shape(10); for q in 0..10 { let a = q.to_f32() * 0.6283 - 1.5708; let r: f32 = if q % 2 == 0 { 7.0 } else { 3.0 }; p.point(x + std.f32.cos(a) * r, y - 76.0 + std.f32.sin(a) * r) }
+    }
+}
+
 fn free(m: u64, x: f32, y: f32) -> bool {
     if road(m, x, y).2 < 34.0 || y > 380.0 { return false }
+    for s in MARKS[m] { if far(s[0], s[1] - 16.0, x, y) < 46.0 { return false } }
     for s in SPOTS[m] { if far(s[0], s[1], x, y) < 42.0 || (std.f32.abs(s[0] - x) < 32.0 && y > s[1] && y < s[1] + 74.0) { return false } }
     let g = ([694.0f32, 24.0, 694.0][m], [146.0f32, 350.0, 85.0][m])
     far(g.0, g.1, x, y) > 66.0
@@ -1035,6 +1154,7 @@ fn world(k: Keep, mut p: night.pen.Pen, party: bool) {
     if shook { p.turn(360.0, 220.0, std.f32.sin(k.t * 80.0) * 0.004) }
     ground(k, mut p)
     // What stands lower on the picture is nearer and is drawn later.
+    night.fx.draw(k.show, mut p, 0.0, true)
     gate(k, mut p, false)
     for band in 0..20u64 {
         let from = band.to_f32() * 20.0
@@ -1045,6 +1165,13 @@ fn world(k: Keep, mut p: night.pen.Pen, party: bool) {
             let x = (q * 211.7 + 37.0) % 720.0
             if free(k.map.to_u64(), x, y) { tree(mut p, k.map.to_u64(), x, y, 0.85 + (q % 4.0) * 0.12, k.t) }
         }
+        for i in 0..4 { let s = MARKS[k.map.to_u64()][i]; if s[1] >= from && s[1] < from + 20.0 { landmark(k, mut p, i, s[0], s[1]) } }
+        for f in k.gone {
+            if f.on == 0 || f.y < from || f.y >= from + 20.0 || (f.cool > 0.7 && (f.cool * 16.0).to_u32() % 2 == 0) { continue }
+            p.turn(f.x, f.y, -f.face * night.pen.low(f.cool * 6.0, 1.45))
+            foe(k, mut p, Foe { kind: f.kind, ..f })
+            p.pop()
+        }
         for i in 0..9 { let y = SPOTS[k.map.to_u64()][i][1]; if y >= from && y < from + 20.0 { tower(k, mut p, i) } }
         for m in k.men { if m.on != 0 && m.y >= from && m.y < from + 20.0 { man(k, mut p, m) } }
         for f in k.foes { if f.on != 0 && f.kind != 3 && f.y >= from && f.y < from + 20.0 { foe(k, mut p, f) } }
@@ -1054,11 +1181,28 @@ fn world(k: Keep, mut p: night.pen.Pen, party: bool) {
     for s in k.shots {
         if s.on == 0 { continue }
         let d = far(s.fx, s.fy, s.tx, s.ty) + 0.01
-        if s.kind == 0 { p.ink(0x2A1A0E, 1.0); p.line(s.x, s.y, s.x - (s.tx - s.fx) / d * 14.0, s.y - (s.ty - s.fy) / d * 14.0, 2.6); p.ink(0xFFFFFF, 1.0); p.line(s.x - (s.tx - s.fx) / d * 11.0, s.y - (s.ty - s.fy) / d * 11.0, s.x - (s.tx - s.fx) / d * 14.0, s.y - (s.ty - s.fy) / d * 14.0, 4.0) }
-        else if s.kind == 2 { p.ink(0xC06BFF, 0.4); p.dot(s.x, s.y, 8.0); p.ink(0xF4E2FF, 1.0); p.dot(s.x, s.y, 3.8) }
-        else { p.ink(0x000000, 0.18); p.dot(s.fx + (s.tx - s.fx) * night.pen.low(s.t / s.time, 1.0), s.ty, 6.0); ball(mut p, s.x, s.y, 6.5, 0x17181C, 0x4A4F5A) }
+        let dx = (s.tx - s.fx) / d
+        let dy = (s.ty - s.fy) / d
+        if s.kind == 0 {
+            p.ink(0xFFFFFF, 0.28); p.line(s.x - dx * 14.0, s.y - dy * 14.0, s.x - dx * 38.0, s.y - dy * 38.0, 1.8)
+            p.ink(0x2A1A0E, 1.0); p.line(s.x, s.y, s.x - dx * 14.0, s.y - dy * 14.0, 2.6)
+            p.ink(0xFFFFFF, 1.0); p.line(s.x - dx * 11.0, s.y - dy * 11.0, s.x - dx * 14.0, s.y - dy * 14.0, 4.0)
+        } else if s.kind == 2 {
+            p.shine(s.x, s.y, 27.0, 0xB35CFF, 0.95)
+            for q in 1..7 { let r = q.to_f32(); p.ink(0xD9A0FF, 0.7 - r * 0.1); p.dot(s.x - dx * r * 6.0 + dy * std.f32.sin(k.t * 22.0 + r) * r * 0.9, s.y - dy * r * 6.0 - dx * std.f32.sin(k.t * 22.0 + r) * r * 0.9, 4.0 - r * 0.5) }
+            p.ink(0xF4E2FF, 1.0); p.dot(s.x, s.y, 4.4)
+        } else {
+            let part = night.pen.low(s.t / s.time, 1.0)
+            p.ink(0x000000, 0.22); p.pill(s.fx + (s.tx - s.fx) * part - 6.0, s.ty - 2.0, 12.0, 5.0, 2.5)
+            for q in 1..6 { let r = night.pen.high(part - q.to_f32() * 0.055, 0.0); p.ink(0x3A3432, 0.4 - q.to_f32() * 0.06); p.dot(s.fx + (s.tx - s.fx) * r, s.fy + (s.ty - s.fy) * r - 140.0 * r * (1.0 - r), 3.0 + q.to_f32() * 0.9) }
+            ball(mut p, s.x, s.y, 6.5, 0x17181C, 0x4A4F5A)
+            p.shine(s.x + 3.0, s.y - 6.0, 9.0, 0xFFB03A, 1.0)
+        }
     }
     for s in k.specks { if s.life > 0.0 { p.ink(s.color, night.pen.low(s.life * 3.0, 1.0)); p.dot(s.x, s.y, s.size) } }
+    night.fx.draw(k.show, mut p, 0.0, false)
+    if k.map == 0 { for i in 0..5 { let q = i.to_f32(); let x = (q * 151.0 + k.t * 9.0) % 740.0 - 10.0; let y = 90.0 + q * 58.0 + std.f32.sin(k.t * 1.7 + q * 2.0) * 18.0; let w = std.f32.abs(std.f32.sin(k.t * 11.0 + q)) * 3.4 + 0.6; p.ink([0xFFFFFFu32, 0xFFD84A, 0xF07A8C, 0x9BD0FF, 0xFFFFFF][i], 1.0); p.tri(x, y, x - w, y - 4.0, x - w, y + 3.0); p.tri(x, y, x + w, y - 4.0, x + w, y + 3.0) } }
+    if k.map == 2 { for i in 0..34 { let q = i.to_f32(); p.ink(if i % 2 == 0 { 0xFFB03A } else { 0xFF6A1E }, 0.8); p.dot((q * 131.0 + std.f32.sin(k.t * 0.8 + q) * 22.0) % 720.0, 392.0 - (q * 71.0 + k.t * (15.0 + q % 13.0)) % 392.0, 0.9 + (q % 3.0) * 0.45) } }
     if k.map == 1 { p.ink(0xFFFFFF, 0.9); for i in 0..50 { let q = i.to_f32(); p.dot((q * 131.0 + std.f32.sin(k.t + q) * 14.0) % 720.0, (q * 71.0 + k.t * (28.0 + q % 20.0)) % 392.0, 1.0 + (q % 3.0) * 0.6) } }
     if shook { p.pop() }
     if party { p.ink(0xFFFFFF, 0.0) }
@@ -1066,11 +1210,7 @@ fn world(k: Keep, mut p: night.pen.Pen, party: bool) {
 
 fn chip(mut p: night.pen.Pen, i: night.pen.In, a: str, b: str, x: f32, y: f32, w: f32, can: bool, c: u32) -> bool {
     let over = i.over(x, y, w, 38.0)
-    p.ink(0x000000, 0.6)
-    p.rect(x - 2.0, y - 2.0, w + 4.0, 42.0)
-    p.ink(if can { c } else { 0x55585E }, 1.0)
-    p.rect(x, y, w, 38.0)
-    if can && over { p.ink(0xFFFFFF, 0.25); p.rect(x, y, w, 38.0) }
+    night.fx.plate(mut p, x, y, w, 38.0, if can { c } else { 0x55585E }, can && over)
     p.ink(0xFFFFFF, 1.0)
     p.text(a, x + w / 2.0, y + 16.0, 11.5, 1.0)
     p.ink(if can { 0xFFE27A } else { 0xC9C9C9 }, 1.0)
@@ -1092,10 +1232,13 @@ fn hands(mut k: Keep, mut p: night.pen.Pen, i: night.pen.In) {
         if t.kind <= 3 { p.ring(SPOTS[m][o][0], SPOTS[m][o][1], if t.kind == 1 { 58.0 } else { FAR[q] + t.level.to_f32() * 13.0 }, 2.0) }
         if t.kind > 3 {
             for n in 0..4u64 {
-                let bx = if n % 2 == 0 { x - 98.0 } else { x + 14.0 }
+                let bx = if n % 2 == 0 { x - 98.0 } else { x + 34.0 }
                 let by = if n < 2 { y - 58.0 } else { y + 24.0 }
                 if i.over(bx, by, 84.0, 38.0) { p.ink(0xFFFFFF, 0.6); p.ring(SPOTS[m][o][0], SPOTS[m][o][1], if n == 1 { 58.0 } else { FAR[n] }, 2.0) }
                 if chip(mut p, i, TITLES[n], "${PRICE[n][0].to_u32()}", bx, by, 84.0, k.gold >= PRICE[n][0], [0x3F7A33u32, 0x2F62B0, 0x6A46A8, 0x5B6069][n]) { used = true; if build(mut k, o, n.to_u32()) { p.sound(8.0); k.open = 99 } else { p.sound(10.0) } }
+                p.size(bx - 12.0, by + 34.0, 0.62, 0.62)
+                stand(k, mut p, Tower { kind: n.to_u32(), level: 0, cool: 0.0, spent: 0.0, gone: 1.0, turn: 1.0 }, bx - 12.0, by + 34.0)
+                p.pop()
             }
         } else {
             let price = if t.level < 2 { PRICE[q][t.level.to_u64() + 1] } else { 0.0 }
@@ -1105,9 +1248,8 @@ fn hands(mut k: Keep, mut p: night.pen.Pen, i: night.pen.In) {
         }
     }
     // The bar.
-    p.fade(0.0, LOW, 720.0, 48.0, 0x2A2024, 0x0E090B)
+    night.fx.shelf(mut p, LOW)
     p.ink(0xD7142A, 1.0)
-    p.rect(0.0, LOW, 720.0, 2.0)
     p.dot(20.0, 413.0, 6.0); p.dot(29.0, 413.0, 6.0); p.tri(14.5, 416.0, 34.5, 416.0, 24.5, 428.0)
     p.ink(0xFFFFFF, 1.0)
     p.text("${k.lives}", 42.0, 423.0, 19.0, 0.0)
@@ -1132,7 +1274,7 @@ fn hands(mut k: Keep, mut p: night.pen.Pen, i: night.pen.In) {
 
     if k.aim != 0 && i.my < LOW && i.mx >= 0.0 { p.ink(if k.aim == 1 { 0xFF6A1E } else { 0x6FB0FF }, 0.9); p.ring(i.mx, i.my, if k.aim == 1 { 52.0 } else { 26.0 }, 3.0) }
     if i.click != 0 && !used {
-        if k.aim == 1 { k.fx = i.mx; k.fy = i.my; k.fire = 1.8; k.rain = 48.0; k.aim = 0; p.sound(14.0) }
+        if k.aim == 1 { k.fx = i.mx; k.fy = i.my; k.fire = 1.8; fall(mut k); k.rain = 48.0; k.aim = 0; p.sound(14.0) }
         else if k.aim == 2 {
             let r = road(m, i.mx, i.my)
             for n in 0..2u64 { let y = r.1 - 7.0 + n.to_f32() * 14.0; k.men[28 + n] = Man { on: 1, of: 30, x: r.0, y, px: r.0, py: y, hp: 70.0 + 45.0 * k.map.to_f32(), most: 70.0 + 45.0 * k.map.to_f32(), hurt: 7.0 + 4.0 * k.map.to_f32(), cool: 0.0, walk: 0.0, face: 1.0, moving: 0.0, left: 18.0 } }

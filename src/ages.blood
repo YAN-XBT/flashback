@@ -49,6 +49,9 @@ const HASTE: [f32; 3] = [0.5, 0.65, 0.85]
     falls: [Fall; 32]
     specks: [Speck; 96]
     late: f32
+    show: night.fx.Show
+    stains: [Speck; 40]
+    spot: u32
 }
 
 fn home(team: u32) -> f32 { if team == 0 { 90.0 } else { LONG - 90.0 } }
@@ -73,6 +76,9 @@ fn begin(mut a: Ages, level: u32) {
     for i in 0..MOST { a.men[i].on = 0 }
     for i in 0..32 { a.shots[i].on = 0; a.falls[i].on = 0 }
     for i in 0..96 { a.specks[i].life = 0.0 }
+    for i in 0..40 { a.stains[i].life = 0.0 }
+    a.spot = 0
+    night.fx.wipe(mut a.show)
 }
 
 fn count(a: Ages, team: u32) -> u32 {
@@ -140,7 +146,10 @@ fn strike(mut a: Ages, mut p: night.pen.Pen, k: u64, much: f32) {
     if m.on == 0 || m.dead > 0.0 { return }
     a.men[k].hp -= much
     a.men[k].sore = 0.12
-    puff(mut a, m.x, FLOOR - 22.0, 2, if m.kind == 2 && m.age >= 2 { 0xFFC24A } else { 0xC2121F }, 70.0)
+    let iron = m.kind == 2 && m.age >= 2
+    let chest = FLOOR - if m.kind == 2 { 42.0 } else { 28.0 }
+    puff(mut a, m.x, chest, 3, if iron { 0xFFC24A } else { 0xC2121F }, 85.0)
+    night.fx.add(mut a.show, night.fx.SPARK, m.x + ahead(m.team) * HALF[m.kind.to_u64()] * 0.6, chest, if m.kind == 2 { 14.0 } else { 9.0 }, 0.0)
     if a.men[k].hp > 0.0 { return }
     a.men[k].dead = 0.01
     let price = cost(m.age, m.kind.to_u64())
@@ -148,14 +157,17 @@ fn strike(mut a: Ages, mut p: night.pen.Pen, k: u64, much: f32) {
     a.camps[other].gold += price * 0.6
     a.camps[other].learnt += price
     a.camps[m.team.to_u64()].learnt += price * 0.3
-    if other == 0 { a.kills += 1 }
+    if other == 0 { a.kills += 1; night.fx.add(mut a.show, night.fx.COIN, m.x - 14.0, chest - 40.0, 15.0, price * 0.6) }
+    if iron { night.fx.boom(mut a.show, m.x, FLOOR - 30.0, FLOOR + 2.0, 34.0) }
+    else { a.stains[a.spot.to_u64() % 40] = Speck { life: 24.0, x: m.x, y: FLOOR + 3.0, vx: 0.0, vy: 0.0, size: if m.kind == 2 { 24.0 } else { 11.0 }, color: 0 }; a.spot = (a.spot + 1) % 40; if m.kind == 2 { night.fx.add(mut a.show, night.fx.DUST, m.x, FLOOR + 2.0, 40.0, 0.0) } }
     if m.kind == 2 { a.shake = 0.15; p.sound(6.0); puff(mut a, m.x, FLOOR - 24.0, 14, if m.age >= 2 { 0xFFA02E } else { 0xC2121F }, 150.0) } else { p.sound(5.0) }
 }
 
 fn hit_wall(mut a: Ages, team: u32, much: f32) {
     a.camps[team.to_u64()].hp -= much
     a.shake = night.pen.high(a.shake, 0.08)
-    puff(mut a, home(team), FLOOR - 50.0, 2, 0xB9B0A2, 90.0)
+    puff(mut a, home(team) + ahead(team) * 44.0, FLOOR - 50.0, 4, 0xB9B0A2, 120.0)
+    night.fx.add(mut a.show, night.fx.SPARK, home(team) + ahead(team) * 50.0, FLOOR - 40.0, 14.0, 0.0)
 }
 
 fn shoot(mut a: Ages, team: u32, age: u32, kind: u32, from: f32, to: f32, up: f32, hurt: f32) {
@@ -211,7 +223,13 @@ fn act(mut a: Ages, mut p: night.pen.Pen, i: u64, dt: f32) {
             if gap > 0.0 && gap < half + HALF[v.kind.to_u64()] + 3.0 { free = false }
         }
     }
-    if free { m.x += dir * PACE[kind] * dt; m.walk += dt * 9.5; m.moving = 1.0 }
+    if free {
+        let before = (m.walk / 3.14159).to_u32()
+        m.x += dir * PACE[kind] * dt
+        m.walk += dt * 9.5
+        m.moving = 1.0
+        if m.kind == 2 && (m.walk / 3.14159).to_u32() != before { night.fx.add(mut a.show, night.fx.DUST, m.x - dir * 20.0, FLOOR + 1.0, 13.0, 0.0) }
+    }
     m.hp = a.men[i].hp
     m.dead = a.men[i].dead
     a.men[i] = m
@@ -284,7 +302,7 @@ pub fn step(mut a: Ages, mut p: night.pen.Pen, dt: f32, both: bool) {
     }
     for i in 0..MOST {
         if a.men[i].on == 0 { continue }
-        if a.men[i].dead > 0.0 { a.men[i].dead += dt; if a.men[i].dead > 1.6 { a.men[i].on = 0 } } else { act(mut a, mut p, i, dt) }
+        if a.men[i].dead > 0.0 { a.men[i].dead += dt; a.men[i].sore -= dt; if a.men[i].dead > 1.6 { a.men[i].on = 0 } } else { act(mut a, mut p, i, dt) }
     }
     for i in 0..32 {
         let s = a.shots[i]
@@ -300,7 +318,10 @@ pub fn step(mut a: Ages, mut p: night.pen.Pen, dt: f32, both: bool) {
             if d < best.1 { best = (k, d) }
         }
         if best.0 < MOST { strike(mut a, mut p, best.0, s.hurt) } else if std.f32.abs(s.to - home(1 - s.team)) < 50.0 { hit_wall(mut a, 1 - s.team, s.hurt) }
-        if s.kind == 2 { puff(mut a, s.to, FLOOR - 18.0, 6, 0xFFB03A, 110.0) }
+        if s.kind >= 2 {
+            puff(mut a, s.to, FLOOR - 18.0, 6, if s.age >= 4 { 0xBFF6FF } else { 0xFFB03A }, 110.0)
+            if s.age == 2 || s.age == 3 { night.fx.boom(mut a.show, s.to, FLOOR - 16.0, FLOOR + 2.0, if s.kind == 2 { 20.0 } else { 14.0 }) } else if s.age == 4 { night.fx.add(mut a.show, night.fx.SPARK, s.to, FLOOR - 26.0, 24.0, 0.0) } else { night.fx.add(mut a.show, night.fx.DUST, s.to, FLOOR, 16.0, 0.0) }
+        }
     }
     for i in 0..32 {
         let f = a.falls[i]
@@ -308,8 +329,9 @@ pub fn step(mut a: Ages, mut p: night.pen.Pen, dt: f32, both: bool) {
         a.falls[i].y += dt * if f.age >= 4 { 1500.0 } else { 520.0 }
         if a.falls[i].y < FLOOR - 6.0 { continue }
         a.falls[i].on = 0
-        a.shake = 0.12
+        a.shake = if f.age >= 2 { 0.2 } else { 0.12 }
         p.sound(6.0)
+        if f.age >= 2 { night.fx.boom(mut a.show, f.x, FLOOR - 14.0, FLOOR + 2.0, if f.age == 3 { 34.0 } else { 25.0 }) } else { night.fx.add(mut a.show, night.fx.DUST, f.x, FLOOR, 24.0, 0.0); if f.age == 1 { night.fx.add(mut a.show, night.fx.BURNT, f.x, FLOOR + 2.0, 13.0, 0.0) } }
         puff(mut a, f.x, FLOOR - 6.0, 6, [0x8A7A66u32, 0xFF9A3C, 0xFFB03A, 0xFFB03A, 0xFF4FD8][f.age.to_u64()], 160.0)
         for k in 0..MOST { if a.men[k].team != f.team && std.f32.abs(a.men[k].x - f.x) < 36.0 { strike(mut a, mut p, k, 40.0 * G[f.age.to_u64()]) } }
     }
@@ -335,6 +357,9 @@ fn overheat(mut a: Ages, dt: f32) {
 }
 
 fn dust(mut a: Ages, dt: f32) {
+    night.fx.step(mut a.show, dt)
+    for i in 0..40 { if a.stains[i].life > 0.0 { a.stains[i].life -= dt } }
+    if a.phase != 1 && a.shake > 0.0 { a.shake -= dt }
     for i in 0..96 {
         if a.specks[i].life <= 0.0 { continue }
         let s = a.specks[i]
@@ -350,7 +375,9 @@ fn over(mut a: Ages, mut p: night.pen.Pen, lost: u32) {
     a.phase = if lost == 0 { 3 } else { 2 }
     a.since = 0.0
     a.camps[lost.to_u64()].hp = 0.0
-    puff(mut a, home(lost), FLOOR - 50.0, 80, 0xFF9A3C, 330.0)
+    puff(mut a, home(lost), FLOOR - 50.0, 90, 0xFF9A3C, 330.0)
+    a.shake = 0.6
+    for q in [(0.0f32, -70.0f32, 52.0f32), (-48.0, -34.0, 36.0), (46.0, -44.0, 38.0), (14.0, -118.0, 30.0)] { night.fx.boom(mut a.show, home(lost) + q.0, FLOOR + q.1, FLOOR + 3.0, q.2) }
     p.sound(15.0)
     p.sound(if lost == 0 { 12.0 } else { 11.0 })
 }
@@ -417,7 +444,7 @@ fn face(mut p: night.pen.Pen, x: f32, y: f32) {
     p.line(x + 4.6, y + 5.0, x + 7.4, y + 4.6, 1.2)
 }
 
-fn blade(mut p: night.pen.Pen, x: f32, y: f32, a: f32, long: f32, w: f32, c: u32, hilt: u32) {
+pub fn blade(mut p: night.pen.Pen, x: f32, y: f32, a: f32, long: f32, w: f32, c: u32, hilt: u32) {
     let cx = std.f32.cos(a)
     let cy = std.f32.sin(a)
     p.ink(0x4A2F1A, 1.0)
@@ -1047,7 +1074,7 @@ fn ridge(a: f32, tall: f32, age: u32) -> f32 {
     tall * peak
 }
 
-fn cloud(mut p: night.pen.Pen, x: f32, y: f32, z: f32, c: u32, low: u32) {
+pub fn cloud(mut p: night.pen.Pen, x: f32, y: f32, z: f32, c: u32, low: u32) {
     for q in [(low, 3.0f32), (c, 0.0)] { p.ink(q.0, 1.0); p.dot(x, y + q.1, 13.0 * z); p.dot(x + 17.0 * z, y - 8.0 * z + q.1, 17.0 * z); p.dot(x + 38.0 * z, y - 3.0 * z + q.1, 14.0 * z); p.dot(x + 54.0 * z, y + 3.0 * z + q.1, 9.0 * z); p.pill(x - 14.0 * z, y + q.1, 78.0 * z, 13.0 * z, 6.0 * z) }
 }
 
@@ -1165,7 +1192,7 @@ fn litter(mut p: night.pen.Pen, age: u32, kind: u32, x: f32, y: f32) {
 }
 
 /// Rows of stones or bricks on a wall: some darker, some lighter, with a lit upper edge.
-fn bricks(mut p: night.pen.Pen, x: f32, y: f32, w: f32, h: f32, bw: f32, bh: f32, c: u32) {
+pub fn bricks(mut p: night.pen.Pen, x: f32, y: f32, w: f32, h: f32, bw: f32, bh: f32, c: u32) {
     p.ink(c, 1.0)
     p.rect(x, y, w, h)
     if p.edge > 0.0 { return }
@@ -1385,6 +1412,8 @@ fn world(a: Ages, mut p: night.pen.Pen) {
     scenery(a, mut p, cam)
     wall(a, mut p, 0, cam)
     wall(a, mut p, 1, cam)
+    for s in a.stains { if s.life > 0.0 { let x = s.x - cam; p.ink(0x8E0F1C, night.pen.low(s.life * 0.12, 0.7)); p.pill(x - s.size, s.y - s.size * 0.22, s.size * 2.0, s.size * 0.44, s.size * 0.22); p.pill(x + s.size * 0.8, s.y + 1.0, s.size * 0.8, s.size * 0.22, s.size * 0.1) } }
+    night.fx.draw(a.show, mut p, cam, true)
     // Giants stand behind those on foot.
     for big in [true, false] {
         for m in a.men {
@@ -1420,20 +1449,42 @@ fn world(a: Ages, mut p: night.pen.Pen) {
         let arc = if s.age <= 1 { far * 0.22 * 4.0 * k * (1.0 - k) } else { 0.0 }
         let y = FLOOR - s.high + (s.high - 26.0) * k - arc
         let d = if s.to > s.from { 1.0f32 } else { -1.0 }
-        if s.age == 0 { p.ink(0x6E6A66, 1.0); p.dot(x, y, if s.kind == 3 { 6.0 } else { 3.6 }) }
-        else if s.age == 1 { p.ink(0x3B2A1A, 1.0); p.line(x, y, x - d * 14.0, y - (k - 0.5) * 12.0, 2.2) }
-        else if s.age == 4 { p.ink(if s.team == 0 { 0x38E8FF } else { 0xFF3B6B }, 0.9); p.line(x, y, x - d * 30.0, y, if s.kind >= 2 { 7.0 } else { 3.5 }); p.ink(0xFFFFFF, 1.0); p.line(x, y, x - d * 26.0, y, 1.6) }
-        else if s.kind >= 2 { p.ink(0x1D1D22, 1.0); p.dot(x, y, 5.5) }
-        else { p.ink(0xFFE9A8, 1.0); p.line(x, y, x - d * 13.0, y, 2.0) }
+        if s.age == 0 {
+            let r: f32 = if s.kind == 3 { 7.0 } else { 4.6 }
+            p.ink(0xFFFFFF, 0.2); p.line(x - d * r, y + (0.5 - k) * 6.0, x - d * 20.0, y + (0.5 - k) * 20.0, r * 0.9)
+            p.ink(0x1A1008, 1.0); p.dot(x, y, r + 1.3); p.ink(0x8A847C, 1.0); p.dot(x, y, r); p.ink(0xC9C4BA, 1.0); p.dot(x - r * 0.3, y - r * 0.35, r * 0.42)
+        } else if s.age == 1 {
+            let dy = (k - 0.5) * 12.0
+            p.ink(0xFFFFFF, 0.22); p.line(x - d * 15.0, y - dy, x - d * 34.0, y - dy * 2.4, 1.8)
+            p.ink(0x2A1A0E, 1.0); p.line(x, y, x - d * 16.0, y - dy, 2.6)
+            p.ink(0xE8EEF4, 1.0); p.tri(x + d * 5.0, y + dy * 0.3, x - d, y - 3.0, x - d, y + 3.0)
+            p.ink(flag(s.team), 1.0); p.line(x - d * 13.0, y - dy * 0.8, x - d * 18.0, y - dy * 1.1, 4.6)
+        } else if s.age == 4 {
+            let c: u32 = if s.team == 0 { 0x38E8FF } else { 0xFF3B6B }
+            let z: f32 = if s.kind >= 2 { 2.0 } else { 1.0 }
+            p.shine(x - d * 12.0, y, 26.0 * z, c, 0.75)
+            p.ink(c, 0.9); p.line(x, y, x - d * 30.0, y, 4.0 * z); p.ink(0xFFFFFF, 1.0); p.line(x, y, x - d * 25.0, y, 1.7 * z)
+        } else if s.kind >= 2 {
+            for q in 0..6 { let r = q.to_f32(); p.ink(0xD8D2C8, 0.42 - r * 0.065); p.dot(x - d * (9.0 + r * 9.0), y - r * 0.7, 3.4 + r * 1.1) }
+            p.shine(x - d * 4.0, y, 19.0, 0xFF9A3C, 0.9)
+            p.ink(0x17181C, 1.0); p.dot(x, y, 5.6); p.ink(0x6E7783, 1.0); p.dot(x - 1.6, y - 1.8, 2.0)
+        } else { p.shine(x, y, 13.0, 0xFFC24A, 0.8); p.ink(0xFFB03A, 0.55); p.line(x - d * 8.0, y, x - d * 34.0, y, 2.4); p.ink(0xFFF6D0, 1.0); p.line(x, y, x - d * 13.0, y, 2.6) }
     }
     for f in a.falls {
         if f.on == 0 { continue }
         let x = f.x - cam
-        if f.age == 0 { p.ink(0x6B5E52, 1.0); p.dot(x, f.y, 14.0); p.ink(0x8A7A66, 1.0); p.dot(x - 4.0, f.y - 4.0, 7.0) }
-        else if f.age == 1 { for k in [-14.0f32, 0.0, 13.0] { p.ink(0x3B2A1A, 1.0); p.line(x + k, f.y + k * 0.7, x + k - 5.0, f.y - 22.0 + k * 0.7, 2.4); p.ink(0xFF9A3C, 1.0); p.dot(x + k, f.y + k * 0.7, 4.5) } }
-        else if f.age == 2 { p.ink(0xFF9A3C, 0.6); p.line(x, f.y, x, f.y - 34.0, 9.0); p.ink(0x1D1D22, 1.0); p.dot(x, f.y, 9.0) }
-        else if f.age == 3 { p.ink(0x2E3326, 1.0); p.pill(x - 5.0, f.y - 12.0, 10.0, 24.0, 5.0); p.tri(x - 9.0, f.y - 18.0, x + 9.0, f.y - 18.0, x, f.y - 6.0) }
-        else { p.ink(0xFF4FD8, 0.55); p.rect(x - 11.0, 0.0, 22.0, night.pen.high(f.y, 0.0)); p.ink(0xFFFFFF, 0.95); p.rect(x - 4.0, 0.0, 8.0, night.pen.high(f.y, 0.0)) }
+        if f.age == 0 {
+            p.ink(0xFFFFFF, 0.14); p.line(x, f.y - 14.0, x, f.y - 64.0, 16.0)
+            p.ink(0x1A1008, 1.0); p.dot(x, f.y, 17.0); p.ink(0x7A6E62, 1.0); p.dot(x, f.y, 15.4); p.ink(0xA99C8C, 1.0); p.dot(x - 4.0, f.y - 5.0, 8.0); p.ink(0x4A4038, 1.0); p.line(x + 2.0, f.y - 6.0, x + 7.0, f.y + 5.0, 1.8)
+        } else if f.age == 1 {
+            for k in [-14.0f32, 0.0, 13.0] { let y = f.y + k * 0.7; p.shine(x + k, y, 21.0, 0xFF7A1E, 0.8); p.ink(0xFF7A1E, 0.5); p.line(x + k - 2.0, y - 6.0, x + k - 10.0, y - 42.0, 5.0); p.ink(0x2A1A0E, 1.0); p.line(x + k, y, x + k - 5.0, y - 23.0, 2.6); p.ink(0xFFD23A, 1.0); p.dot(x + k, y, 4.4) }
+        } else if f.age == 2 {
+            p.shine(x, f.y, 34.0, 0xFF8A2E, 0.8); p.ink(0xFF9A3C, 0.55); p.line(x, f.y, x, f.y - 46.0, 11.0); p.ink(0x17181C, 1.0); p.dot(x, f.y, 9.6); p.ink(0x6E7783, 1.0); p.dot(x - 3.0, f.y - 3.0, 3.2)
+        } else if f.age == 3 {
+            for edge in [1.5f32, 0.0] { p.edge = edge; p.ink(0x5A6448, 1.0); p.tri(x - 9.0, f.y - 20.0, x + 9.0, f.y - 20.0, x, f.y - 5.0); p.pill(x - 5.6, f.y - 13.0, 11.2, 26.0, 5.6); p.ink(0xD7142A, 1.0); p.rect(x - 5.6, f.y - 2.0, 11.2, 3.0) }
+            p.ink(0xFFFFFF, 0.25); p.line(x - 6.0, f.y - 24.0, x - 6.0, f.y - 52.0, 1.4); p.line(x + 6.0, f.y - 24.0, x + 6.0, f.y - 52.0, 1.4)
+        }
+        else { p.shine(x, f.y, 74.0, 0xFF4FD8, 0.9); p.ink(0xFF4FD8, 0.55); p.rect(x - 11.0, 0.0, 22.0, night.pen.high(f.y, 0.0)); p.ink(0xFFFFFF, 0.95); p.rect(x - 4.0, 0.0, 8.0, night.pen.high(f.y, 0.0)) }
     }
     for team in 0..2 {
         let c = a.camps[team]
@@ -1449,6 +1500,7 @@ fn world(a: Ages, mut p: night.pen.Pen) {
         }
     }
     for s in a.specks { if s.life > 0.0 { p.ink(s.color, night.pen.low(s.life * 2.0, 1.0)); p.dot(s.x - cam, s.y, s.size) } }
+    night.fx.draw(a.show, mut p, cam, false)
     if a.camps[0].flash > 0.0 {
         let k = a.camps[0].flash
         if k > 1.2 { p.ink(0xFFFFFF, (k - 1.2) * 2.5); p.rect(0.0, 0.0, night.pen.W, night.pen.H) }
@@ -1457,20 +1509,15 @@ fn world(a: Ages, mut p: night.pen.Pen) {
 }
 
 /// A place to press at the bottom. `full` runs from 0 to 1 while it gets ready.
-fn card(mut p: night.pen.Pen, i: night.pen.In, x: f32, w: f32, can: bool, full: f32, c: u32, c2: u32) -> bool {
+fn card(mut p: night.pen.Pen, i: night.pen.In, x: f32, w: f32, can: bool, full: f32, c: u32) -> bool {
     let over = i.over(x, 382.0, w, 52.0)
-    p.ink(0x000000, 0.55)
-    p.rect(x - 1.0, 381.0, w + 2.0, 54.0)
-    p.fade(x, 382.0, w, 52.0, if can { c } else { 0x6A6D74 }, if can { c2 } else { 0x3D4046 })
-    if can && over { p.ink(0xFFFFFF, 0.22); p.rect(x, 382.0, w, 52.0) }
+    night.fx.plate(mut p, x, 382.0, w, 51.0, if can { c } else { 0x5D6068 }, can && over)
     if full < 1.0 { p.ink(0xFFFFFF, 0.85); p.rect(x, 430.0, w * night.pen.clamp(full, 0.0, 1.0), 4.0) }
     i.clicked(x, 382.0, w, 52.0)
 }
 
 fn panel(mut a: Ages, mut p: night.pen.Pen, i: night.pen.In) {
-    p.fade(0.0, 376.0, night.pen.W, 64.0, 0x2A2C33, 0x0E0F13)
-    p.ink(0xD7142A, 1.0)
-    p.rect(0.0, 375.0, night.pen.W, 2.0)
+    night.fx.shelf(mut p, 376.0)
     let me = a.camps[0]
     let keys = [night.pen.ONE, night.pen.TWO, night.pen.THREE]
     for k in 0..3 {
@@ -1478,7 +1525,7 @@ fn panel(mut a: Ages, mut p: night.pen.Pen, i: night.pen.In) {
         let w: f32 = if k == 2 { 138.0 } else { 90.0 }
         let price = cost(me.age, k)
         let first = me.waiting > 0 && me.line[0] == k.to_u32()
-        let yes = card(mut p, i, x, w, me.gold >= price, if first { me.drill / DRILL[k] } else { 1.0 }, 0xF2B33D, 0xB8611A)
+        let yes = card(mut p, i, x, w, me.gold >= price, if first { me.drill / DRILL[k] } else { 1.0 }, 0xD98A2B)
         let m = Body { on: 1, team: 0, age: me.age, kind: k.to_u32(), fired: 1, x: 0.0, hp: 1.0, cool: 0.0, walk: 0.0, dead: 0.0, sore: 0.0, moving: 0.0 }
         if k == 2 { let z = if me.age == 4 { 0.62 } else { 0.7 }; p.size(x + 44.0, 432.0, z, z); figure(mut p, m, x + 40.0, 432.0, 0.0); p.pop() } else { p.size(x + 20.0, 433.0, 0.84, 0.84); figure(mut p, m, x + 20.0, 433.0, 0.0); p.pop() }
         p.ink(0xFFFFFF, 1.0)
@@ -1492,14 +1539,14 @@ fn panel(mut a: Ages, mut p: night.pen.Pen, i: night.pen.In) {
         if yes || i.pressed(keys[k]) { p.sound(if order(mut a, 0, k.to_u32()) { 1.0 } else { 10.0 }) }
     }
     let old = me.gun <= me.age
-    let yes = card(mut p, i, 344.0, 106.0, old && me.gold >= gun_price(me.age), 1.0, 0x5D9BE8, 0x23508F)
+    let yes = card(mut p, i, 344.0, 106.0, old && me.gold >= gun_price(me.age), 1.0, 0x3F74C0)
     p.ink(0xFFFFFF, 1.0)
     p.text(if !old { "GUN READY" } else if me.gun == 0 { "BUILD GUN" } else { "NEW GUN" }, 397.0, 401.0, 13.0, 1.0)
     if old { p.text("${gun_price(me.age).to_u32()}", 397.0, 416.0, 13.0, 1.0) }
     p.ink(0xFFFFFF, 0.75)
     p.text(if old { "key 4" } else { "fires by itself" }, 397.0, if old { 428.0 } else { 418.0 }, 9.0, 1.0)
     if yes || i.pressed(night.pen.FOUR) { p.sound(if build(mut a, 0) { 6.0 } else { 10.0 }) }
-    let hot = card(mut p, i, 456.0, 122.0, me.ready <= 0.0, 1.0 - me.ready / 45.0, 0xFF6A4D, 0xA00F1C)
+    let hot = card(mut p, i, 456.0, 122.0, me.ready <= 0.0, 1.0 - me.ready / 45.0, 0xD7142A)
     p.ink(0xFFFFFF, 1.0)
     p.text(["ROCKFALL", "FIRE ARROWS", "BARRAGE", "AIR RAID", "SKY LASER"][me.age.to_u64()], 517.0, 405.0, 14.0, 1.0)
     p.ink(0xFFFFFF, 0.75)
@@ -1507,8 +1554,8 @@ fn panel(mut a: Ages, mut p: night.pen.Pen, i: night.pen.In) {
     if hot || i.pressed(night.pen.Q) { p.sound(if storm(mut a, 0) { 14.0 } else { 10.0 }) }
     let need = LEARN[me.age.to_u64()]
     let grown = me.age < 4 && me.learnt >= need
-    let glow = if grown && std.f32.sin(a.t * 8.0) > 0.0 { 0xE9FFC4u32 } else { 0x8BE06A }
-    let up = card(mut p, i, 584.0, 128.0, grown, if me.age < 4 { me.learnt / need } else { 1.0 }, glow, 0x2F8A2A)
+    let glow = if grown && std.f32.sin(a.t * 8.0) > 0.0 { 0xB9F58Au32 } else { 0x4FA83E }
+    let up = card(mut p, i, 584.0, 128.0, grown, if me.age < 4 { me.learnt / need } else { 1.0 }, glow)
     p.ink(if grown { 0x0C2A08 } else { 0xFFFFFF }, 1.0)
     p.text(if me.age == 4 { "LAST AGE" } else { "EVOLVE" }, 648.0, 405.0, 16.0, 1.0)
     if me.age < 4 { p.text(if grown { "key E" } else { "${(me.learnt / need * 100.0).to_u32()}%" }, 648.0, 422.0, 10.0, 1.0) }

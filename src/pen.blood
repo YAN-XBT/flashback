@@ -80,6 +80,8 @@ pub fn Pen.sheet(mut p: Pen, x: f32, y: f32, w: f32, h: f32) { for v in [17.0f32
 pub fn Pen.press(mut p: Pen, texture: f32, light: f32, x: f32, y: f32) { for v in [18.0f32, texture, light, x, y] { put(mut p, v) } }
 /// Haze that gets thicker towards the bottom.
 pub fn Pen.mist(mut p: Pen, x: f32, y: f32, w: f32, h: f32, c: u32, much: f32) { for v in [19.0f32, x, y, w, h, c.to_f32(), much] { put(mut p, v) } }
+/// A soft light around x, y.
+pub fn Pen.shine(mut p: Pen, x: f32, y: f32, r: f32, c: u32, much: f32) { if p.edge > 0.0 || much <= 0.0 { return }; for v in [20.0f32, x, y, r, c.to_f32(), much] { put(mut p, v) } }
 /// Everything until `pop` is stretched around x, y. A width below zero looks the other way.
 pub fn Pen.size(mut p: Pen, x: f32, y: f32, w: f32, h: f32) { for v in [16.0f32, x, y, w, h] { put(mut p, v) } }
 /// A box with round corners.

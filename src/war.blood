@@ -41,6 +41,9 @@ const WEALTH: [f32; 5] = [0.5, 0.62, 0.72, 0.84, 0.92]
     arrows: [Arrow; 48]
     specks: [Speck; 96]
     next: u32
+    show: night.fx.Show
+    stains: [Speck; 40]
+    spot: u32
 }
 
 fn home(team: u32) -> f32 { if team == 0 { 150.0 } else { LONG - 150.0 } }
@@ -64,6 +67,9 @@ fn begin(mut w: War, battle: u32) {
     w.sides = [side, side]
     for i in 0..MOST { w.units[i] = none; w.specks[i].life = 0.0 }
     for i in 0..48 { w.arrows[i].on = 0 }
+    for i in 0..40 { w.stains[i].life = 0.0 }
+    w.spot = 0
+    night.fx.wipe(mut w.show)
     for team in [0u32, 1] {
         join(mut w, team, 1)
         join(mut w, team, 1)
@@ -117,12 +123,17 @@ fn strike(mut w: War, mut p: night.pen.Pen, k: u64, much: f32) {
     w.units[k].sore = 0.15
     let x = w.units[k].x
     let y = FLOOR + w.units[k].y - 26.0
-    let c = tint(w.units[k].team)
-    puff(mut w, x, y, 3, c, 60.0)
+    let c: u32 = 0xC2121F
+    let big = w.units[k].kind == 4
+    puff(mut w, x, y, 4, c, 80.0)
+    night.fx.add(mut w.show, night.fx.SPARK, x, y - if big { 18.0 } else { 0.0 }, if big { 13.0 } else { 9.0 }, 0.0)
     if w.units[k].hp <= 0.0 {
         w.units[k].dead = 0.01
         w.fallen += 1
-        puff(mut w, x, y, 9, c, 110.0)
+        puff(mut w, x, y, if big { 26 } else { 13 }, c, 140.0)
+        w.stains[w.spot.to_u64() % 40] = Speck { life: 26.0, x, y: FLOOR + w.units[k].y + 1.0, vx: 0.0, vy: 0.0, size: if big { 20.0 } else { 9.0 }, color: 0 }
+        w.spot = (w.spot + 1) % 40
+        if big { night.fx.add(mut w.show, night.fx.DUST, x, FLOOR + w.units[k].y, 34.0, 0.0); w.shake = 0.2 }
         p.sound(5.0)
     }
 }
@@ -132,7 +143,8 @@ fn hit_statue(mut w: War, team: u32, much: f32) {
     w.sides[k].hp -= much
     w.shake = 0.15
     let x = home(team)
-    puff(mut w, x, FLOOR - 40.0, 3, 0x8E8A84, 80.0)
+    puff(mut w, x, FLOOR - 50.0, 5, 0xB5B0A6, 110.0)
+    night.fx.add(mut w.show, night.fx.SPARK, x - ahead(team) * -14.0, FLOOR - 62.0, 13.0, 0.0)
 }
 
 /// The nearest foe of unit `i`, as its place in the list and how far it is.
@@ -181,7 +193,7 @@ fn act(mut w: War, mut p: night.pen.Pen, i: u64, dt: f32) {
             if std.f32.abs(u.x - goal) < 6.0 {
                 u.load = 0.0
                 w.sides[u.team.to_u64()].gold += if u.team == 0 { 30.0 } else { 30.0 * WEALTH[w.battle.to_u64()] }
-                if u.team == 0 { p.sound(3.0) }
+                if u.team == 0 { p.sound(3.0); night.fx.add(mut w.show, night.fx.COIN, u.x, FLOOR - 62.0, 14.0, 30.0) }
             }
         }
     } else {
@@ -212,6 +224,7 @@ fn act(mut w: War, mut p: night.pen.Pen, i: u64, dt: f32) {
                 if statue { hit_statue(mut w, other, HURT[kind]); p.sound(6.0) } else {
                     if u.kind == 4 {
                         w.shake = 0.12
+                        night.fx.add(mut w.show, night.fx.DUST, u.x + u.face * 36.0, FLOOR + u.y, 26.0, 0.0)
                         for k in 0..MOST {
                             let v = w.units[k]
                             if v.kind != 0 && v.team == other && std.f32.abs(v.x - u.x - u.face * 26.0) < 34.0 { strike(mut w, mut p, k, HURT[4]); w.units[k].x += u.face * 14.0 }
@@ -320,6 +333,8 @@ pub fn step(mut w: War, mut p: night.pen.Pen, dt: f32, both: bool) {
         s.y += s.vy * dt
         w.specks[i] = s
     }
+    for i in 0..40 { if w.stains[i].life > 0.0 { w.stains[i].life -= dt } }
+    night.fx.step(mut w.show, dt)
     if w.sides[1].hp <= 0.0 { over(mut w, mut p, 1) } else if w.sides[0].hp <= 0.0 { over(mut w, mut p, 0) }
 }
 
@@ -328,187 +343,455 @@ fn over(mut w: War, mut p: night.pen.Pen, lost: u32) {
     w.phase = if lost == 0 { 3 } else if w.battle + 1 >= BATTLES { 4 } else { 2 }
     w.since = 0.0
     w.sides[lost.to_u64()].hp = 0.0
-    puff(mut w, home(lost), FLOOR - 40.0, 60, 0x8E8A84, 260.0)
+    w.shake = 0.5
+    puff(mut w, home(lost), FLOOR - 60.0, 80, 0xB5B0A6, 300.0)
+    for q in [(0.0f32, -80.0f32, 40.0f32), (-26.0, -34.0, 28.0), (24.0, -50.0, 30.0)] { night.fx.boom(mut w.show, home(lost) + q.0, FLOOR + q.1, FLOOR + 6.0, q.2) }
+    p.sound(15.0)
     p.sound(if lost == 0 { 12.0 } else { 11.0 })
 }
 
-/// One stickman. `swing` runs from 1 at the start of a blow to 0.
-fn stick(mut p: night.pen.Pen, u: Unit, x: f32, y: f32, swing: f32, cheer: f32) {
-    let s: f32 = if u.kind == 4 { 1.75 } else { 1.0 }
-    let f = u.face
-    let y2 = y - cheer * 9.0 * s
-    let wide = 3.4 * (if u.kind == 4 { 1.5f32 } else { 1.0 })
-    let c = if u.sore > 0.0 { 0xFFFFFFu32 } else { tint(u.team) }
-    let lean = if u.moving > 0.0 { 3.0 * f * s } else { 0.0 }
-    let hip = (x, y2 - 17.0 * s)
-    let neck = (x + lean, y2 - 33.0 * s)
-    p.ink(0x000000, 0.18)
-    p.rect(x - 9.0 * s, y - 1.0, 18.0 * s, 3.0)
-    p.ink(c, 1.0)
-    for side in [1.0f32, -1.0] {
-        let a = std.f32.sin(u.walk) * side * u.moving
-        let foot = (x + a * 9.0 * s + side * 3.5 * s * (1.0 - u.moving), y2 - night.pen.high(std.f32.cos(u.walk) * side, 0.0) * 4.0 * s * u.moving)
-        let knee = ((hip.0 + foot.0) / 2.0 + f * 2.5 * s, (hip.1 + foot.1) / 2.0)
-        p.line(hip.0, hip.1, knee.0, knee.1, wide)
-        p.line(knee.0, knee.1, foot.0, foot.1, wide)
+/// One stickman with everything he carries. `swing` runs from 1 at the start of a blow to 0. The dead are drawn without light.
+fn stick(mut p: night.pen.Pen, u: Unit, x: f32, y: f32, swing: f32, cheer: f32, z: f32) {
+    let s: f32 = z * if u.kind == 4 { 1.75 } else { 1.12 }
+    let lit = u.dead == 0.0
+    p.ink(0x000000, 0.28)
+    p.pill(x - 11.0 * s, y - 2.5, 22.0 * s, 6.0, 3.0)
+    let y2 = y - cheer * 10.0
+    p.glow = if u.sore > 0.0 { 1 } else { 0 }
+    for edge in [if u.sore > 0.0 { 2.4f32 } else { 1.1 }, 0.0] {
+        p.edge = edge
+        if edge == 0.0 && lit { p.sheet(x - 44.0 * s, y2 - 66.0 * s, 88.0 * s, 72.0 * s) }
+        p.size(x, y2, u.face * s, s)
+        body(mut p, u, x, y2, swing, cheer)
+        p.pop()
     }
-    p.line(hip.0, hip.1, neck.0, neck.1, wide)
-    p.dot(neck.0 + f * s, neck.1 - 6.0 * s, 6.6 * s)
-    let arm = (neck.0, neck.1 + 4.0 * s)
-    if cheer > 0.0 || u.moving < 0.0 {
-        p.line(arm.0, arm.1, arm.0 - 9.0 * s, arm.1 - 14.0 * s, wide)
-        p.line(arm.0, arm.1, arm.0 + 9.0 * s, arm.1 - 14.0 * s, wide)
+    p.glow = 0
+    if lit { p.press(if u.kind == 4 { 1.0 } else { 0.0 }, 0.9, x, y2) }
+}
+
+fn scarf(team: u32) -> u32 { if team == 0 { 0x2F8BE8 } else { 0xF2B02E } }
+
+fn body(mut p: night.pen.Pen, u: Unit, x: f32, y: f32, swing: f32, cheer: f32) {
+    let c = tint(u.team)
+    let rim: u32 = if u.team == 0 { 0x5A6072 } else { 0xF0606A }
+    let big = u.kind == 4
+    let wide: f32 = if big { 5.0 } else { 4.0 }
+    let sway = std.f32.sin(u.walk) * u.moving
+    let hip = (x, y - 17.0)
+    let neck = (x + u.moving * 3.0, y - 34.0 + std.f32.abs(sway) * 0.8)
+    let arm = (neck.0, neck.1 + 3.6)
+    // On the back.
+    if u.kind == 1 && u.load > 0.0 {
+        p.ink(0x7A5230, 1.0)
+        p.shape(6)
+        p.point(x - 7.0, y - 36.0); p.point(x - 15.0, y - 33.0); p.point(x - 19.0, y - 23.0); p.point(x - 13.0, y - 17.0); p.point(x - 5.0, y - 19.0); p.point(x - 3.0, y - 28.0)
+        p.ink(0xF6C52E, 1.0)
+        for q in [(-13.0f32, -35.0f32, 3.6f32), (-8.0, -37.0, 4.0), (-10.0, -32.6, 3.0)] { p.dot(x + q.0, y + q.1, q.2) }
+        if p.edge == 0.0 { p.ink(0xFFF3B0, 1.0); p.dot(x - 9.0, y - 38.2, 1.4); p.ink(0x4A2F1A, 1.0); p.line(x - 15.0, y - 27.0, x - 6.0, y - 25.0, 1.4) }
+    }
+    if u.kind == 3 {
+        p.ink(0x6B4424, 1.0)
+        p.line(x - 9.0, y - 36.0, x - 3.0, y - 20.0, 6.0)
+        p.ink(0xF3E9DC, 1.0)
+        for q in 0..3 { let k = q.to_f32() * 2.4; p.line(x - 13.0 + k, y - 42.0 - k * 0.4, x - 9.6 + k * 0.7, y - 35.0, 1.8) }
+    }
+    p.ink(scarf(u.team), 1.0)
+    let wave = std.f32.sin(u.walk * 1.7 + u.y) * 2.6
+    p.shape(5)
+    p.point(neck.0 + 1.0, neck.1 - 1.6); p.point(neck.0 - 6.0, neck.1 - 0.4 + wave * 0.3); p.point(neck.0 - 12.0 - u.moving * 3.0, neck.1 + 1.6 + wave); p.point(neck.0 - 10.6 - u.moving * 3.0, neck.1 + 5.0 + wave); p.point(neck.0, neck.1 + 2.6)
+    // The black lines everybody knows.
+    for side in [-1.0f32, 1.0] {
+        let a = std.f32.sin(u.walk) * side * u.moving
+        let up = night.pen.high(std.f32.cos(u.walk) * side, 0.0) * 5.0 * u.moving
+        let foot = (x + a * 10.0 + side * 4.2 * (1.0 - u.moving), y - 1.4 - up)
+        let knee = ((hip.0 + foot.0) / 2.0 + 2.8, (hip.1 + foot.1) / 2.0 - up * 0.2)
+        p.ink(c, 1.0)
+        p.line(hip.0, hip.1, knee.0, knee.1, wide)
+        p.line(knee.0, knee.1, foot.0, foot.1, wide * 0.9)
+        p.line(foot.0, foot.1, foot.0 + 4.0, foot.1, wide * 0.85)
+        if p.edge == 0.0 { p.ink(rim, 0.9); p.line(hip.0 - 0.8, hip.1 + 2.0, knee.0 - 1.0, knee.1 - 1.0, 1.0) }
+        if big { p.ink(0x6E7783, 1.0); p.line(knee.0 + 0.5, knee.1 + 1.0, foot.0 + 0.5, foot.1 - 3.0, 5.0); p.dot(knee.0 + 0.6, knee.1, 3.2) }
+    }
+    p.ink(c, 1.0)
+    p.line(hip.0, hip.1, neck.0, neck.1, wide * 1.3)
+    p.dot(neck.0 + 1.0, neck.1 - 7.0, if big { 6.6 } else { 7.2 })
+    if p.edge == 0.0 { p.ink(rim, 0.9); p.line(hip.0 - 1.4, hip.1 - 1.0, neck.0 - 1.4, neck.1 + 3.0, 1.2); p.ink(0xFFFFFF, 1.0); p.pill(neck.0 + 3.0, neck.1 - 8.8, 4.0, 2.0, 1.0) }
+    p.ink(scarf(u.team), 1.0)
+    p.line(neck.0 - 3.0, neck.1 + 0.4, neck.0 + 4.0, neck.1 + 0.6, 4.4)
+    let hx = neck.0 + 1.0
+    let hy = neck.1 - 7.0
+    if u.kind == 1 {
+        p.ink(0xF2B02E, 1.0)
+        p.dome(hx, hy - 1.0, 8.4)
+        p.pill(hx - 9.0, hy - 2.8, 20.0, 3.0, 1.4)
+        p.ink(0x3A3D45, 1.0)
+        p.dot(hx + 7.0, hy - 5.6, 3.0)
+        p.ink(0xFFF8D0, 1.0)
+        p.dot(hx + 8.0, hy - 5.6, 1.9)
+    } else if u.kind == 2 {
+        p.ink(0xB9C1CC, 1.0)
+        p.dome(hx, hy - 0.6, 8.8)
+        p.rect(hx + 5.0, hy - 1.0, 2.6, 6.0)
+        p.pill(hx - 8.8, hy - 1.0, 4.6, 8.0, 1.8)
+        p.ink(scarf(u.team), 1.0)
+        p.shape(5)
+        p.point(hx + 4.0, hy - 8.0); p.point(hx + 2.0, hy - 14.0); p.point(hx - 7.0, hy - 14.0); p.point(hx - 14.0, hy - 5.0 + wave * 0.5); p.point(hx - 6.0, hy - 7.0)
+    } else if u.kind == 3 {
+        p.ink(if u.team == 0 { 0x2F6B4A } else { 0x5A1016 }, 1.0)
+        p.shape(6)
+        p.point(hx + 7.4, hy - 3.6); p.point(hx + 3.0, hy - 9.6); p.point(hx - 4.0, hy - 10.0); p.point(hx - 16.0, hy - 4.0 + wave * 0.3); p.point(hx - 8.6, hy + 1.0); p.point(hx - 7.0, hy + 7.0)
+    } else {
+        p.ink(0x4E5561, 1.0)
+        p.dome(hx, hy - 1.0, 8.0)
+        p.pill(hx - 8.0, hy - 2.4, 17.0, 3.0, 1.0)
+        p.ink(0xF3E9DC, 1.0)
+        p.tri(hx - 6.0, hy - 4.0, hx - 2.6, hy - 7.0, hx - 12.0, hy - 13.0)
+        p.tri(hx + 3.0, hy - 7.4, hx + 6.6, hy - 4.6, hx + 11.0, hy - 13.6)
+        p.ink(0x6B4424, 1.0)
+        p.line(hip.0 - 5.0, hip.1, hip.0 + 5.0, hip.1, 4.0)
+        p.shape(4)
+        p.point(hip.0 - 6.0, hip.1); p.point(hip.0 + 6.0, hip.1); p.point(hip.0 + 4.0, hip.1 + 9.0); p.point(hip.0 - 4.0, hip.1 + 9.0)
+        p.ink(0xF6C52E, 1.0)
+        p.dot(hip.0 + 1.0, hip.1, 2.0)
+    }
+    if cheer > 0.0 {
+        p.ink(c, 1.0)
+        for side in [-1.0f32, 1.0] { p.line(arm.0, arm.1, arm.0 + side * 8.0, arm.1 - 5.0, wide * 0.9); p.line(arm.0 + side * 8.0, arm.1 - 5.0, arm.0 + side * 10.0, arm.1 - 18.0, wide * 0.8) }
+        if u.kind == 2 { night.ages.blade(mut p, arm.0 + 10.0, arm.1 - 18.0, -1.4, 23.0, 4.0, 0xD3DBE4, 0xF6C52E) }
         return
     }
-    let metal: u32 = 0xC9CED6
     if u.kind == 1 {
         let up = if u.work > 0.0 { std.f32.sin(u.work * 12.5) } else { 0.0 }
-        let hand = (arm.0 + f * 9.0, arm.1 + 4.0 - up * 8.0)
-        p.line(arm.0, arm.1, hand.0, hand.1, wide)
-        if u.load > 0.0 {
-            p.ink(0x5A3D22, 1.0)
-            p.dot(x - f * 9.0, y2 - 28.0, 7.5)
-            p.ink(0xF6C52E, 1.0)
-            p.dot(x - f * 9.0, y2 - 33.0, 4.0)
-        } else {
-            p.ink(0x7A5230, 1.0)
-            p.line(hand.0 - f * 3.0, hand.1 + 5.0, hand.0 + f * 6.0, hand.1 - 11.0, 2.4)
-            p.ink(metal, 1.0)
-            p.line(hand.0 - f, hand.1 - 14.0, hand.0 + f * 13.0, hand.1 - 7.0, 3.0)
+        let hand = (arm.0 + 10.0, arm.1 + 5.0 - up * 9.0)
+        if u.load <= 0.0 {
+            let a = -0.9 - up * 0.8
+            let end = (hand.0 + std.f32.cos(a) * 14.0, hand.1 + std.f32.sin(a) * 14.0)
+            p.ink(0x8A5A30, 1.0)
+            p.line(hand.0 - std.f32.cos(a) * 7.0, hand.1 - std.f32.sin(a) * 7.0, end.0, end.1, 2.8)
+            p.ink(0xB9C1CC, 1.0)
+            let n = (-std.f32.sin(a), std.f32.cos(a))
+            p.shape(6)
+            p.point(end.0 + n.0 * 13.0 - std.f32.cos(a) * 5.0, end.1 + n.1 * 13.0 - std.f32.sin(a) * 5.0); p.point(end.0 + n.0 * 6.0 + std.f32.cos(a), end.1 + n.1 * 6.0 + std.f32.sin(a)); p.point(end.0 + std.f32.cos(a) * 3.0, end.1 + std.f32.sin(a) * 3.0); p.point(end.0 - n.0 * 6.0 + std.f32.cos(a), end.1 - n.1 * 6.0 + std.f32.sin(a)); p.point(end.0 - n.0 * 12.0 - std.f32.cos(a) * 5.0, end.1 - n.1 * 12.0 - std.f32.sin(a) * 5.0); p.point(end.0 - std.f32.cos(a) * 2.6, end.1 - std.f32.sin(a) * 2.6)
         }
+        limb(mut p, arm.0, arm.1, hand.0, hand.1, wide, c, rim)
+        limb(mut p, arm.0, arm.1, hand.0 - 3.0, hand.1 + 4.0, wide, c, rim)
         return
     }
     if u.kind == 3 {
-        let pull = swing * 7.0
-        let grip = (arm.0 + f * 13.0, arm.1 - 1.0)
-        let back = (arm.0 + f * (4.0 - pull), arm.1 - 1.0)
-        p.line(arm.0, arm.1, grip.0, grip.1, wide)
-        p.line(arm.0, arm.1, back.0, back.1, wide)
-        p.ink(0x7A5230, 1.0)
-        p.line(grip.0 - f * 4.0, grip.1 - 14.0, grip.0 + f * 2.0, grip.1 - 5.0, 2.4)
-        p.line(grip.0 + f * 2.0, grip.1 - 5.0, grip.0 + f * 2.0, grip.1 + 5.0, 2.4)
-        p.line(grip.0 + f * 2.0, grip.1 + 5.0, grip.0 - f * 4.0, grip.1 + 14.0, 2.4)
-        p.ink(0xF2EFE8, 0.9)
-        p.line(grip.0 - f * 4.0, grip.1 - 14.0, back.0, back.1, 1.0)
-        p.line(back.0, back.1, grip.0 - f * 4.0, grip.1 + 14.0, 1.0)
+        let pull = if swing > 0.0 { swing * 9.0 } else { 2.0 }
+        let g = (arm.0 + 14.0, arm.1 - 1.0)
+        let back = (g.0 - 6.0 - pull, g.1)
+        p.ink(0x8A5226, 1.0)
+        for q in [(-7.0f32, -17.0f32, -0.6f32, -9.0f32, 2.4f32), (-0.6, -9.0, 1.4, 0.0, 3.4), (1.4, 0.0, -0.6, 9.0, 3.4), (-0.6, 9.0, -7.0, 17.0, 2.4)] { p.line(g.0 + q.0, g.1 + q.1, g.0 + q.2, g.1 + q.3, q.4) }
+        if p.edge == 0.0 { p.ink(0xF6F2E8, 1.0); p.line(g.0 - 7.0, g.1 - 17.0, back.0, back.1, 0.9); p.line(back.0, back.1, g.0 - 7.0, g.1 + 17.0, 0.9) }
+        p.ink(0xC9A06A, 1.0)
+        p.line(back.0, back.1, back.0 + 17.0, back.1, 1.7)
+        p.ink(0xD3DBE4, 1.0)
+        p.tri(back.0 + 16.0, back.1 - 2.6, back.0 + 21.5, back.1, back.0 + 16.0, back.1 + 2.6)
+        limb(mut p, arm.0, arm.1, g.0, g.1, wide, c, rim)
+        limb(mut p, arm.0, arm.1, back.0, back.1, wide, c, rim)
         return
     }
     // The blade starts behind the head and comes down in front.
-    let a = if swing > 0.0 { -2.4 + (1.0 - swing) * 3.0 } else { -1.05 + std.f32.sin(u.walk) * 0.1 }
-    let long: f32 = if u.kind == 4 { 34.0 } else { 21.0 }
-    let hand = (arm.0 + f * std.f32.cos(a) * 10.0 * s, arm.1 + std.f32.sin(a) * 8.0 * s + 3.0 * s)
-    let tip = (hand.0 + f * std.f32.cos(a) * long, hand.1 + std.f32.sin(a) * long)
-    p.line(arm.0, arm.1, hand.0, hand.1, wide)
-    p.line(arm.0, arm.1, arm.0 + f * 7.0 * s, arm.1 + 9.0 * s, wide)
-    if u.kind == 4 {
-        p.ink(0x5A3D22, 1.0)
-        p.line(hand.0, hand.1, tip.0, tip.1, 6.0)
-        p.ink(0x6E6A66, 1.0)
-        p.dot(tip.0, tip.1, 11.0)
-        p.ink(0x8E8A84, 1.0)
-        p.dot(tip.0 - 2.0, tip.1 - 3.0, 6.0)
-    } else {
+    let a = if swing > 0.0 { -2.4 + (1.0 - swing) * 3.0 } else { -1.05 + sway * 0.12 }
+    let hand = (arm.0 + std.f32.cos(a) * 11.0, arm.1 + std.f32.sin(a) * 9.0 + 3.0)
+    if swing > 0.1 && swing < 0.75 && p.edge == 0.0 {
+        let r: f32 = if big { 25.0 } else { 27.0 }
+        p.ink(0xFFFFFF, 0.45)
+        p.shape(5)
+        p.point(hand.0 + std.f32.cos(a) * r, hand.1 + std.f32.sin(a) * r); p.point(hand.0 + std.f32.cos(a - 0.5) * (r + 1.0), hand.1 + std.f32.sin(a - 0.5) * (r + 1.0)); p.point(hand.0 + std.f32.cos(a - 1.1) * r, hand.1 + std.f32.sin(a - 1.1) * r); p.point(hand.0 + std.f32.cos(a - 0.5) * r * 0.75, hand.1 + std.f32.sin(a - 0.5) * r * 0.75); p.point(hand.0 + std.f32.cos(a) * r * 0.55, hand.1 + std.f32.sin(a) * r * 0.55)
+    }
+    if big {
+        let cx = std.f32.cos(a)
+        let cy = std.f32.sin(a)
+        p.ink(0x6B4424, 1.0)
+        p.line(hand.0 - cx * 5.0, hand.1 - cy * 5.0, hand.0 + cx * 11.0, hand.1 + cy * 11.0, 4.0)
+        p.ink(0x8A5A30, 1.0)
+        p.line(hand.0 + cx * 10.0, hand.1 + cy * 10.0, hand.0 + cx * 21.0, hand.1 + cy * 21.0, 10.0)
+        p.ink(0x4E5561, 1.0)
+        for q in [12.0f32, 19.0] { p.line(hand.0 + cx * q - cy * 5.0, hand.1 + cy * q + cx * 5.0, hand.0 + cx * q + cy * 5.0, hand.1 + cy * q - cx * 5.0, 2.0) }
+        p.ink(0xD3DBE4, 1.0)
+        for q in [(12.0f32, 1.0f32), (12.0, -1.0), (19.0, 1.0), (19.0, -1.0)] { p.tri(hand.0 + cx * (q.0 - 1.8) - cy * 5.0 * q.1, hand.1 + cy * (q.0 - 1.8) + cx * 5.0 * q.1, hand.0 + cx * (q.0 + 1.8) - cy * 5.0 * q.1, hand.1 + cy * (q.0 + 1.8) + cx * 5.0 * q.1, hand.0 + cx * q.0 - cy * 10.0 * q.1, hand.1 + cy * q.0 + cx * 10.0 * q.1) }
+        p.tri(hand.0 + cx * 24.0 - cy * 2.0, hand.1 + cy * 24.0 + cx * 2.0, hand.0 + cx * 24.0 + cy * 2.0, hand.1 + cy * 24.0 - cx * 2.0, hand.0 + cx * 30.0, hand.1 + cy * 30.0)
+        limb(mut p, arm.0, arm.1, hand.0, hand.1, wide, c, rim)
+        limb(mut p, arm.0, arm.1, arm.0 + 6.0, arm.1 + 11.0, wide, c, rim)
+        p.ink(0x6E7783, 1.0)
+        p.dome(arm.0 - 1.0, arm.1 + 2.0, 6.4)
         p.ink(0xF6C52E, 1.0)
-        p.dot(hand.0, hand.1, 3.0)
-        p.ink(metal, 1.0)
-        p.line(hand.0, hand.1, tip.0, tip.1, 3.2)
-        p.ink(if u.team == 0 { 0x3A6EA5 } else { 0x6A0B12 }, 1.0)
-        p.dot(arm.0 + f * 8.0, arm.1 + 8.0, 6.5)
-        p.ink(0xFFFFFF, 0.5)
-        p.dot(arm.0 + f * 7.0, arm.1 + 6.0, 2.2)
+        p.dot(arm.0 - 1.0, arm.1 - 0.4, 1.5)
+    } else {
+        night.ages.blade(mut p, hand.0, hand.1, a, 25.0, 4.2, 0xD3DBE4, 0xF6C52E)
+        limb(mut p, arm.0, arm.1, hand.0, hand.1, wide, c, rim)
+        p.ink(0xB9C1CC, 1.0)
+        p.dot(arm.0 + 8.0, arm.1 + 8.0, 9.2)
+        p.ink(if u.team == 0 { 0x2456A8 } else { 0x6A0B12 }, 1.0)
+        p.dot(arm.0 + 8.0, arm.1 + 8.0, 7.4)
+        p.ink(scarf(u.team), 1.0)
+        p.line(arm.0 + 8.0, arm.1 + 2.6, arm.0 + 8.0, arm.1 + 13.4, 2.2)
+        p.line(arm.0 + 2.6, arm.1 + 8.0, arm.0 + 13.4, arm.1 + 8.0, 2.2)
+        p.ink(0xE8EEF4, 1.0)
+        p.dot(arm.0 + 8.0, arm.1 + 8.0, 2.6)
     }
 }
 
-fn hills(mut p: night.pen.Pen, cam: f32, slow: f32, base: f32, tall: f32, c: u32) {
+fn limb(mut p: night.pen.Pen, x: f32, y: f32, hx: f32, hy: f32, wide: f32, c: u32, rim: u32) {
+    let ex = (x + hx) * 0.5 - 1.4
+    let ey = (y + hy) * 0.5 + 3.0
     p.ink(c, 1.0)
+    p.line(x, y, ex, ey, wide * 0.95)
+    p.line(ex, ey, hx, hy, wide * 0.85)
+    p.dot(hx, hy, wide * 0.6)
+    if p.edge == 0.0 { p.ink(rim, 0.9); p.line(ex, ey - 1.0, hx, hy - 1.0, 0.9) }
+}
+
+fn land(a: f32, tall: f32, battle: u32) -> f32 {
+    if battle == 1 { return tall * (0.45 + 0.35 * std.f32.sin(a * 0.009 + tall) + 0.08 * std.f32.sin(a * 0.027)) }
+    if tall > 90.0 && battle != 0 { return tall * (0.35 + 0.6 * std.f32.abs(std.f32.sin(a * 0.0085)) + 0.14 * std.f32.abs(std.f32.sin(a * 0.043)) + 0.05 * std.f32.sin(a * 0.14)) }
+    tall * (0.55 + 0.3 * std.f32.sin(a * 0.011 + tall) + 0.15 * std.f32.sin(a * 0.031))
+}
+
+const HAZE: [u32; 5] = [0xDDF2FF, 0xFFE6B8, 0xFF9A5A, 0x2F4590, 0xD5E2F0]
+
+fn hills(mut p: night.pen.Pen, cam: f32, slow: f32, base: f32, tall: f32, c: u32, battle: u32) {
     let from = cam * slow
-    let step: f32 = 24.0
-    let first = std.f32.floor(from / step) * step
-    p.shape(35)
-    p.point(first - from, base)
-    for i in 0..33 {
-        let a = first + i.to_f32() * step
-        p.point(a - from, base - tall * (0.55 + 0.3 * std.f32.sin(a * 0.011 + tall) + 0.15 * std.f32.sin(a * 0.031)))
+    let near = tall < 90.0
+    p.sheet(0.0, base - tall * 1.3 - 66.0, 720.0, tall * 1.3 + 70.0)
+    if !near && battle == 1 {
+        for q in [(210.0f32, 120.0f32), (330.0, 84.0), (640.0, 138.0)] {
+            let x = q.0 - from
+            p.ink(0xD9A560, 1.0)
+            p.tri(x - q.1, base - 20.0, x + q.1, base - 20.0, x, base - 20.0 - q.1 * 1.05)
+            p.ink(0x9C6A38, 1.0)
+            p.tri(x + q.1 * 0.25, base - 20.0, x + q.1, base - 20.0, x, base - 20.0 - q.1 * 1.05)
+            p.ink(0x000000, 0.14)
+            for r in 1..9 { let k = r.to_f32() / 9.0; p.line(x - q.1 * k, base - 20.0 - q.1 * 1.05 * (1.0 - k), x + q.1 * k, base - 20.0 - q.1 * 1.05 * (1.0 - k), 1.2) }
+        }
     }
-    p.point(first + 32.0 * step - from, base)
+    p.ink(c, 1.0)
+    p.shape(63)
+    p.point(0.0, base)
+    for i in 0..61 { let x = i.to_f32() * 12.0; p.point(x, base - land(x + from, tall, battle)) }
+    p.point(720.0, base)
+    if !near && battle > 1 {
+        for i in 0..60 {
+            let x = i.to_f32() * 12.0
+            let h = land(x + from, tall, battle)
+            let h2 = land(x + 12.0 + from, tall, battle)
+            if battle == 4 || battle == 3 { p.ink(0xFFFFFF, if battle == 4 { 0.95 } else { 0.35 }); p.shape(4); p.point(x, base - h); p.point(x + 12.0, base - h2); p.point(x + 12.0, base - h2 + h2 * 0.2 + std.f32.sin(x + from) * 4.0); p.point(x, base - h + h * 0.2) }
+        }
+    }
+    if near {
+        for i in 0..64 {
+            let k = i.to_f32()
+            let x = k * 27.0 + std.f32.sin(k * 3.1) * 9.0 - from
+            if x < -40.0 || x > 760.0 { continue }
+            let y = base - land(x + from, tall, battle) + 5.0
+            let z = 0.75 + 0.45 * std.f32.abs(std.f32.sin(k * 5.3))
+            if battle == 1 {
+                if i % 5 == 0 { p.ink(0x7A8A3E, 1.0); p.line(x, y, x, y - 26.0 * z, 6.0 * z); p.line(x, y - 10.0 * z, x - 9.0 * z, y - 13.0 * z, 4.0 * z); p.line(x - 9.0 * z, y - 13.0 * z, x - 9.0 * z, y - 20.0 * z, 4.0 * z); p.line(x, y - 14.0 * z, x + 8.0 * z, y - 16.0 * z, 3.6 * z); p.line(x + 8.0 * z, y - 16.0 * z, x + 8.0 * z, y - 23.0 * z, 3.6 * z) }
+            } else if battle == 2 {
+                if i % 2 == 0 { p.ink(0x2C1020, 1.0); p.line(x, y, x + 1.0, y - 34.0 * z, 3.6 * z); p.line(x, y - 14.0 * z, x + 10.0 * z, y - 27.0 * z, 2.2); p.line(x, y - 20.0 * z, x - 9.0 * z, y - 31.0 * z, 2.0); p.line(x + 5.0 * z, y - 20.0 * z, x + 13.0 * z, y - 21.0 * z, 1.4) }
+            } else if battle == 0 && i % 3 != 0 {
+                p.ink(0x4F8A45, 1.0)
+                p.dot(x, y - 12.0 * z, 11.0 * z); p.dot(x + 9.0 * z, y - 7.0 * z, 8.0 * z); p.dot(x - 9.0 * z, y - 6.0 * z, 8.0 * z)
+                p.ink(0x7DBB5C, 1.0)
+                p.dot(x - 3.0 * z, y - 15.0 * z, 6.0 * z)
+            } else {
+                for q in 0..3 { let r = q.to_f32(); p.ink([0x3F7A3Eu32, 0, 0, 0x0C1430, 0x3E5F66][battle.to_u64()], 1.0); p.tri(x - (13.0 - r * 3.0) * z, y - r * 10.0 * z, x + (13.0 - r * 3.0) * z, y - r * 10.0 * z, x, y - (19.0 + r * 10.0) * z); if battle == 4 { p.ink(0xFFFFFF, 1.0); p.tri(x - (6.0 - r) * z, y - (10.0 + r * 10.0) * z, x + (4.0 - r) * z, y - (11.0 + r * 10.0) * z, x, y - (19.0 + r * 10.0) * z) } }
+            }
+            // A few houses with somebody at home.
+            if i % 13 == 6 && (battle == 0 || battle >= 3) {
+                p.ink(if battle == 3 { 0x1A1C3A } else { 0xE9DCC2 }, 1.0)
+                p.rect(x - 14.0, y - 15.0, 28.0, 17.0)
+                p.ink(if battle == 4 { 0xFFFFFF } else if battle == 3 { 0x0A0E26 } else { 0xB5452E }, 1.0)
+                p.tri(x - 18.0, y - 14.0, x + 18.0, y - 14.0, x, y - 29.0)
+                p.ink(if battle == 0 { 0x3E5F7A } else { 0xFFC24A }, 1.0)
+                p.rect(x - 9.0, y - 10.0, 6.0, 6.0); p.rect(x + 3.0, y - 10.0, 6.0, 6.0)
+            }
+        }
+    }
+    p.press(3.0, -0.8, -from, 0.0)
+    p.mist(0.0, base - tall * 1.1, 720.0, tall * 1.1 + 2.0, HAZE[battle.to_u64()], if near { 0.25 } else { 0.6 })
 }
 
 fn scenery(w: War, mut p: night.pen.Pen, cam: f32) {
-    let look = SKIES[w.battle.to_u64()]
+    let b = w.battle
+    let look = SKIES[b.to_u64()]
     p.fade(0.0, 0.0, night.pen.W, 300.0, look[0], look[1])
-    if w.battle >= 3 {
-        p.ink(0xFFFFFF, 0.8)
-        for i in 0..40 { let k = i.to_f32(); p.dot((k * 97.3) % 720.0, (k * 53.7) % 190.0, 0.7 + (k % 3.0) * 0.4) }
+    let sx = 560.0 - cam * 0.04
+    let sy: f32 = if b == 2 { 180.0 } else { 86.0 }
+    if b == 3 {
+        for i in 0..70 { let k = i.to_f32(); p.ink(0xFFFFFF, 0.3 + 0.65 * std.f32.abs(std.f32.sin(k * 7.0 + w.t * 1.3))); p.dot(std.f32.abs(std.f32.sin(k * 12.9) * 4371.3) % 720.0, std.f32.abs(std.f32.sin(k * 78.2) * 2713.7) % 215.0, 0.6 + (k % 3.0) * 0.4) }
+        // Lights of the north.
+        for i in 0..24 { let k = i.to_f32(); p.shine(k * 31.0, 74.0 + std.f32.sin(k * 0.6 + w.t * 0.5) * 24.0, 52.0, if i % 3 == 0 { 0x4A7CFF } else { 0x2FD6A0 }, 0.13) }
+        p.shine(sx, sy, 110.0, 0xBFD0FF, 0.45)
+        p.ink(0xF5F1DC, 1.0)
+        p.dot(sx, sy, 30.0)
+        p.ink(0xD5CFB4, 1.0)
+        for q in [(-10.0f32, -8.0f32, 6.0f32), (8.0, 4.0, 8.0), (-6.0, 13.0, 4.0), (12.0, -13.0, 3.5)] { p.dot(sx + q.0, sy + q.1, q.2) }
+    } else {
+        p.shine(sx, sy, if b == 2 { 190.0 } else { 130.0 }, [0xFFF3C0u32, 0xFFE6A0, 0xFF7A3A, 0, 0xDDE8F5][b.to_u64()], 0.7)
+        p.ink([0xFFFBE0u32, 0xFFF6C9, 0xFFD08A, 0, 0xF2F6FA][b.to_u64()], 1.0)
+        p.dot(sx, sy, if b == 2 { 40.0 } else { 27.0 })
+        for i in 0..6 { let k = i.to_f32(); night.ages.cloud(mut p, (k * 197.0 + w.t * (3.0 + k) + 900.0 - cam * 0.08) % 900.0 - 100.0, 58.0 + (k * 37.0) % 84.0, 0.6 + (k % 3.0) * 0.28, [0xFFFFFFu32, 0xFFF3D8, 0xE0688A, 0, 0xDCE6F0][b.to_u64()], [0xC3DDF0u32, 0xE8C48A, 0x8A3060, 0, 0x9FB2C8][b.to_u64()]) }
+        p.ink(0x2A1C20, 0.7)
+        for i in 0..5 { let k = i.to_f32(); let x = (w.t * 17.0 + k * 21.0) % 900.0 - 60.0; let y = 112.0 + (k * 11.0) % 23.0; let v = std.f32.sin(w.t * 7.0 + k) * 3.0; p.line(x - 6.0, y - v, x, y, 1.6); p.line(x, y, x + 6.0, y - v, 1.6) }
     }
-    p.ink(if w.battle >= 3 { 0xF5F1DC } else { 0xFFF6C9 }, 0.95)
-    p.dot(560.0 - cam * 0.04, if w.battle == 2 { 190.0 } else { 92.0 }, 30.0)
-    hills(mut p, cam, 0.2, 300.0, 120.0, look[2])
-    hills(mut p, cam, 0.45, 304.0, 66.0, look[3])
-    p.ink(look[4], 1.0)
-    p.rect(0.0, 296.0, night.pen.W, 144.0)
-    p.ink(0x000000, 0.12)
-    let first = std.f32.floor(cam / 60.0) * 60.0
-    for i in 0..14 {
-        let x = first + i.to_f32() * 60.0
-        let y = 306.0 + (std.f32.abs(std.f32.sin(x)) * 66.0)
-        p.line(x - cam, y, x - cam + 4.0, y - 6.0, 2.0)
-        p.line(x - cam + 5.0, y, x - cam + 7.0, y - 5.0, 2.0)
-    }
-    if w.battle == 4 {
-        p.ink(0xFFFFFF, 0.9)
-        for i in 0..60 {
-            let k = i.to_f32()
-            let y = (k * 71.0 + w.t * (30.0 + k % 20.0)) % 380.0
-            let x = (k * 131.0 + std.f32.sin(w.t + k) * 14.0 + 720.0 * 9.0 - cam * 0.7) % 720.0
-            p.dot(x, y, 1.0 + (k % 3.0) * 0.6)
-        }
+    hills(mut p, cam, 0.2, 300.0, 120.0, look[2], b)
+    hills(mut p, cam, 0.45, 304.0, 60.0, look[3], b)
+    p.sheet(0.0, 294.0, night.pen.W, 146.0)
+    p.fade(0.0, 296.0, night.pen.W, 144.0, look[4], [0x376B2Cu32, 0x946532, 0x3E2320, 0x141E30, 0xB4C8DA][b.to_u64()])
+    p.ink(0x000000, 0.08)
+    p.pill(-20.0, 322.0, 760.0, 40.0, 18.0)
+    p.press(3.0, -0.5, -cam, 0.0)
+    let first = std.f32.floor(cam / 41.0)
+    for i in 0..20 {
+        let k = first + i.to_f32()
+        let x = k * 41.0 + std.f32.sin(k * 12.9) * 15.0 - cam
+        let y = 304.0 + std.f32.abs(std.f32.sin(k * 4.7)) * 68.0
+        let kind = (k.to_u32() * 7 + 3) % 6
+        for edge in [1.0f32, 0.0] { p.edge = edge; bits(mut p, b, kind, x, y) }
+        p.edge = 0.0
     }
 }
 
+/// What lies on the field.
+fn bits(mut p: night.pen.Pen, b: u32, kind: u32, x: f32, y: f32) {
+    if kind == 0 {
+        p.ink([0x9A9A92u32, 0xB0875A, 0x5E4A4A, 0x3E4A66, 0x8FA3B8][b.to_u64()], 1.0)
+        p.shape(6); p.point(x - 10.0, y); p.point(x - 7.0, y - 7.0); p.point(x - 1.0, y - 10.0); p.point(x + 5.0, y - 8.0); p.point(x + 10.0, y - 3.0); p.point(x + 11.0, y)
+        if p.edge == 0.0 { p.ink(0xFFFFFF, if b == 4 { 0.95 } else { 0.25 }); p.shape(4); p.point(x - 7.0, y - 7.0); p.point(x - 1.0, y - 10.0); p.point(x + 3.0, y - 7.0); p.point(x - 5.0, y - 4.0) }
+    } else if kind == 1 {
+        // A sword left behind.
+        p.ink(0xAEB6C0, 1.0); p.line(x, y, x + 5.0, y - 13.0, 2.6)
+        p.ink(0x6B4424, 1.0); p.line(x + 1.4, y - 14.0, x + 9.0, y - 11.4, 2.0); p.line(x + 5.0, y - 13.0, x + 7.0, y - 18.0, 2.2)
+    } else if kind == 2 {
+        for q in [-1.0f32, 1.0] { p.ink(0x5A3D22, 1.0); p.line(x + q * 6.0, y, x + q * 6.0 + 4.0, y - 13.0, 1.6); p.ink(0xF3E9DC, 1.0); p.line(x + q * 6.0 + 3.0, y - 10.0, x + q * 6.0 + 4.4, y - 14.0, 3.0) }
+    } else if p.edge > 0.0 { return }
+    else if b == 0 && kind == 3 { for q in 0..4 { let u = q.to_f32(); p.ink([0xFFFFFFu32, 0xFFD84A, 0xF07A8C, 0xB48CF0][q], 1.0); p.dot(x + u * 6.0 - 9.0, y - 5.0 - std.f32.sin(u * 2.0) * 3.0, 2.2) } }
+    else {
+        for q in 0..7 { p.ink(if q % 2 == 0 { [0x9BD66Cu32, 0xD9B45E, 0x9A5A3A, 0x3E5F6E, 0xFFFFFF][b.to_u64()] } else { [0x3F7A34u32, 0x8A6A2E, 0x3A1E1A, 0x16263A, 0x9FB8CE][b.to_u64()] }, 1.0); let u = q.to_f32() - 3.0; p.line(x + u * 2.4, y, x + u * 3.6, y - 9.0 + std.f32.abs(u), 1.8) }
+    }
+}
+
+/// A warrior of stone who has to stand to the end.
 fn statue(w: War, mut p: night.pen.Pen, team: u32, cam: f32) {
     let x = home(team) - cam
-    if x < -90.0 || x > 810.0 { return }
-    let f = ahead(team)
+    if x < -110.0 || x > 830.0 { return }
     let hp = w.sides[team.to_u64()].hp / STATUE
     let y = FLOOR + 6.0
-    p.ink(0x000000, 0.2)
-    p.rect(x - 38.0, y - 2.0, 76.0, 6.0)
-    p.fade(x - 32.0, y - 22.0, 64.0, 22.0, 0xB9B4AC, 0x7E7A74)
-    p.fade(x - 24.0, y - 32.0, 48.0, 10.0, 0xCFCAC2, 0x98948D)
-    if hp <= 0.0 { return }
-    p.ink(0xA39E96, 1.0)
-    p.line(x, y - 60.0, x - 9.0, y - 34.0, 8.0)
-    p.line(x, y - 60.0, x + 9.0, y - 34.0, 8.0)
-    p.line(x, y - 60.0, x, y - 88.0, 9.0)
-    p.dot(x, y - 101.0, 12.0)
-    p.line(x, y - 84.0, x + f * 20.0, y - 98.0, 7.0)
-    p.line(x, y - 84.0, x - f * 14.0, y - 70.0, 7.0)
-    p.ink(if team == 0 { 0x3A6EA5 } else { 0xB4141E }, 1.0)
-    p.line(x + f * 20.0, y - 90.0, x + f * 20.0, y - 140.0, 3.0)
-    let wave = std.f32.sin(w.t * 4.0) * 3.0
-    p.tri(x + f * 20.0, y - 140.0, x + f * 20.0, y - 122.0, x + f * 48.0, y - 131.0 + wave)
-    p.ink(0x4A4743, 0.9)
-    if hp < 0.75 { p.line(x - 3.0, y - 84.0, x + 3.0, y - 76.0, 1.5); p.line(x + 3.0, y - 76.0, x - 2.0, y - 68.0, 1.5) }
-    if hp < 0.5 { p.line(x - 6.0, y - 106.0, x + 2.0, y - 98.0, 1.5); p.line(x - 26.0, y - 18.0, x - 12.0, y - 6.0, 1.5) }
-    if hp < 0.25 { p.line(x + 8.0, y - 44.0, x + 1.0, y - 52.0, 1.5); p.line(x + 10.0, y - 30.0, x + 24.0, y - 12.0, 1.5) }
+    p.ink(0x000000, 0.3)
+    p.pill(x - 52.0, y - 5.0, 104.0, 13.0, 6.0)
+    for edge in [1.6f32, 0.0] {
+        p.edge = edge
+        if edge == 0.0 { p.sheet(x - 62.0, y - 176.0, 124.0, 182.0) }
+        p.size(x, y, ahead(team), 1.0)
+        night.ages.bricks(mut p, x - 40.0, y - 20.0, 80.0, 20.0, 16.0, 10.0, 0x9A958D)
+        night.ages.bricks(mut p, x - 31.0, y - 34.0, 62.0, 14.0, 15.0, 14.0, 0xB0ABA2)
+        p.ink(0xC9C4BA, 1.0)
+        p.pill(x - 35.0, y - 38.0, 70.0, 6.0, 2.0)
+        p.ink(scarf(team), 1.0)
+        p.pill(x - 13.0, y - 31.0, 26.0, 9.0, 1.6)
+        if hp > 0.0 { figure(mut p, w, team, x, y - 37.0, hp) }
+        else { for q in [(-24.0f32, 11.0f32), (-6.0, 16.0), (15.0, 12.0), (29.0, 8.0)] { p.ink(0x8E8A84, 1.0); p.dome(x + q.0, y - 37.0, q.1) } }
+        p.pop()
+    }
+    p.press(2.0, 1.0, x, y)
+}
+
+fn figure(mut p: night.pen.Pen, w: War, team: u32, x: f32, y: f32, hp: f32) {
+    let stone: u32 = 0xB5B0A6
+    let dark: u32 = 0x87827A
+    p.ink(dark, 1.0)
+    p.shape(6)
+    p.point(x - 8.0, y - 62.0); p.point(x + 2.0, y - 62.0); p.point(x - 6.0, y - 30.0); p.point(x - 13.0, y - 2.0); p.point(x - 27.0, y - 4.0); p.point(x - 19.0, y - 34.0)
+    p.ink(stone, 1.0)
+    p.line(x - 5.0, y - 32.0, x - 11.0, y - 16.0, 10.0); p.line(x - 11.0, y - 16.0, x - 10.0, y - 4.0, 8.0); p.pill(x - 16.0, y - 6.0, 16.0, 6.0, 2.0)
+    p.line(x + 5.0, y - 32.0, x + 12.0, y - 17.0, 10.0); p.line(x + 12.0, y - 17.0, x + 11.0, y - 4.0, 8.0); p.pill(x + 6.0, y - 6.0, 17.0, 6.0, 2.0)
+    p.shape(6)
+    p.point(x - 13.0, y - 62.0); p.point(x + 13.0, y - 62.0); p.point(x + 15.0, y - 50.0); p.point(x + 10.0, y - 27.0); p.point(x - 10.0, y - 27.0); p.point(x - 15.0, y - 50.0)
+    p.dot(x + 1.0, y - 73.0, 10.0)
+    p.dome(x + 1.0, y - 74.0, 12.0)
+    p.shape(5)
+    p.point(x + 5.0, y - 84.0); p.point(x + 1.0, y - 95.0); p.point(x - 11.0, y - 93.0); p.point(x - 20.0, y - 78.0); p.point(x - 8.0, y - 82.0)
+    p.dot(x - 14.0, y - 58.0, 7.0); p.dot(x + 14.0, y - 58.0, 7.0)
+    if p.edge == 0.0 {
+        p.ink(dark, 1.0)
+        p.line(x - 1.0, y - 60.0, x, y - 34.0, 1.6); p.line(x - 11.0, y - 50.0, x + 12.0, y - 50.0, 1.6)
+        for q in [-7.0f32, 0.0, 7.0] { p.line(x + q, y - 34.0, x + q * 1.2, y - 24.0, 3.4) }
+        p.ink(0x2A2724, 1.0)
+        p.line(x + 2.0, y - 73.0, x + 11.0, y - 73.0, 2.6); p.line(x + 6.6, y - 72.0, x + 6.6, y - 65.0, 1.8)
+        p.ink(0xFFFFFF, 0.35)
+        p.line(x - 8.0, y - 58.0, x - 8.0, y - 40.0, 2.4); p.line(x - 6.0, y - 79.0, x - 1.0, y - 83.0, 2.0)
+    }
+    // Sword up, shield down.
+    p.ink(0xCFCAC0, 1.0)
+    p.shape(5)
+    p.point(x + 23.0, y - 74.0); p.point(x + 22.0, y - 116.0); p.point(x + 25.6, y - 125.0); p.point(x + 29.0, y - 116.0); p.point(x + 28.0, y - 74.0)
+    p.ink(0xF6C52E, 1.0)
+    p.line(x + 17.0, y - 73.0, x + 34.0, y - 73.0, 4.0)
+    p.ink(stone, 1.0)
+    p.line(x + 14.0, y - 57.0, x + 25.0, y - 66.0, 8.0)
+    p.dot(x + 25.4, y - 67.0, 4.6)
+    p.line(x - 14.0, y - 56.0, x - 17.0, y - 44.0, 8.0)
+    p.ink(dark, 1.0)
+    p.shape(5)
+    p.point(x - 30.0, y - 54.0); p.point(x - 7.0, y - 54.0); p.point(x - 7.0, y - 34.0); p.point(x - 18.5, y - 22.0); p.point(x - 30.0, y - 34.0)
+    p.ink(scarf(team), 1.0)
+    p.shape(5)
+    p.point(x - 27.0, y - 51.0); p.point(x - 10.0, y - 51.0); p.point(x - 10.0, y - 35.6); p.point(x - 18.5, y - 26.0); p.point(x - 27.0, y - 35.6)
+    if p.edge > 0.0 { return }
+    p.ink(0xFFFFFF, 1.0)
+    p.line(x - 18.5, y - 47.0, x - 18.5, y - 33.0, 2.4); p.line(x - 23.5, y - 42.0, x - 13.5, y - 42.0, 2.4)
+    p.ink(0x2A2724, 0.9)
+    if hp < 0.75 { p.line(x + 3.0, y - 60.0, x + 9.0, y - 52.0, 2.0); p.line(x + 9.0, y - 52.0, x + 4.0, y - 44.0, 1.8) }
+    if hp < 0.5 { p.line(x - 5.0, y - 82.0, x + 3.0, y - 74.0, 2.0); p.line(x - 6.0, y - 30.0, x - 12.0, y - 18.0, 2.0); p.line(x - 12.0, y - 18.0, x - 8.0, y - 10.0, 1.6) }
+    if hp < 0.25 { p.line(x + 12.0, y - 28.0, x + 8.0, y - 18.0, 2.2); p.line(x + 8.0, y - 18.0, x + 14.0, y - 10.0, 2.0); p.line(x - 12.0, y - 56.0, x - 2.0, y - 46.0, 2.2); p.line(x - 2.0, y - 46.0, x - 6.0, y - 36.0, 1.8) }
+}
+
+/// Where the gold comes from.
+fn mine(w: War, mut p: night.pen.Pen, team: u32, cam: f32) {
+    let x = home(team) + ahead(team) * 190.0 - cam
+    if x < -90.0 || x > 810.0 { return }
+    let y = FLOOR + 6.0
+    p.ink(0x000000, 0.28)
+    p.pill(x - 56.0, y - 4.0, 112.0, 13.0, 6.0)
+    for edge in [1.4f32, 0.0] {
+        p.edge = edge
+        if edge == 0.0 { p.sheet(x - 62.0, y - 66.0, 124.0, 78.0) }
+        p.ink([0x8A7A5Eu32, 0xB08A5A, 0x6B4A48, 0x46506A, 0x8C9DB0][w.battle.to_u64()], 1.0)
+        p.shape(9)
+        p.point(x - 52.0, y + 2.0); p.point(x - 46.0, y - 21.0); p.point(x - 32.0, y - 37.0); p.point(x - 14.0, y - 43.0); p.point(x + 2.0, y - 58.0); p.point(x + 20.0, y - 47.0); p.point(x + 36.0, y - 34.0); p.point(x + 49.0, y - 16.0); p.point(x + 53.0, y + 2.0)
+        if edge == 0.0 {
+            p.ink(0xFFFFFF, 0.16)
+            p.shape(4); p.point(x - 32.0, y - 37.0); p.point(x - 14.0, y - 43.0); p.point(x - 20.0, y - 18.0); p.point(x - 42.0, y - 14.0)
+            p.ink(0x000000, 0.2)
+            p.shape(4); p.point(x + 20.0, y - 47.0); p.point(x + 36.0, y - 34.0); p.point(x + 49.0, y - 16.0); p.point(x + 28.0, y - 14.0)
+        }
+        for q in [(-31.0f32, -17.0f32, 6.0f32), (-22.0, -30.0, 5.0), (3.0, -46.0, 6.5), (24.0, -31.0, 6.0), (37.0, -13.0, 5.5), (-42.0, -5.0, 4.5), (16.0, -41.0, 3.6)] {
+            p.ink(0xF0B81E, 1.0)
+            p.shape(5); p.point(x + q.0 - q.2, y + q.1); p.point(x + q.0 - q.2 * 0.4, y + q.1 - q.2); p.point(x + q.0 + q.2 * 0.7, y + q.1 - q.2 * 0.7); p.point(x + q.0 + q.2, y + q.1 + q.2 * 0.3); p.point(x + q.0, y + q.1 + q.2 * 0.7)
+            if edge == 0.0 { p.ink(0xFFF3A8, 1.0); p.tri(x + q.0 - q.2 * 0.7, y + q.1 - 0.4, x + q.0 - q.2 * 0.3, y + q.1 - q.2 * 0.8, x + q.0 + q.2 * 0.4, y + q.1 - q.2 * 0.5) }
+        }
+        p.ink(0x17100E, 1.0)
+        p.shape(4); p.point(x - 14.0, y + 2.0); p.point(x - 11.0, y - 24.0); p.point(x + 11.0, y - 24.0); p.point(x + 14.0, y + 2.0)
+        p.ink(0x8A5A30, 1.0)
+        p.line(x - 13.0, y + 2.0, x - 11.0, y - 25.0, 5.0); p.line(x + 13.0, y + 2.0, x + 11.0, y - 25.0, 5.0); p.line(x - 17.0, y - 26.0, x + 17.0, y - 26.0, 6.0)
+    }
+    p.press(2.0, 1.0, x, y)
+    p.shine(x, y - 9.0, 26.0, 0xFFB03A, 0.55 + 0.12 * std.f32.sin(w.t * 9.0))
+    for i in 0..5 { let k = i.to_f32(); let v = std.f32.sin(w.t * 2.2 + k * 1.9); if v > 0.6 { let gx = x + [-31.0f32, 3.0, 24.0, 37.0, -22.0][i]; let gy = y + [-20.0f32, -49.0, -34.0, -16.0, -33.0][i]; let r = (v - 0.6) * 14.0; p.ink(0xFFFFFF, 0.95); p.line(gx - r, gy, gx + r, gy, 1.2); p.line(gx, gy - r, gx, gy + r, 1.2) } }
 }
 
 fn world(w: War, mut p: night.pen.Pen, party: bool) {
     let cam = w.cam + if w.shake > 0.0 { std.f32.sin(w.t * 90.0) * 3.0 } else { 0.0 }
     scenery(w, mut p, cam)
     for team in [0u32, 1] {
-        let x = home(team) + ahead(team) * 190.0 - cam
-        if x > -60.0 && x < 780.0 {
-            for k in [(0.0f32, 0.0f32, 20.0f32), (-19.0, 6.0, 13.0), (20.0, 7.0, 14.0)] {
-                p.ink(0x6B5B3A, 1.0)
-                p.dot(x + k.0, FLOOR + k.1 - 6.0, k.2)
-                p.ink(0xF6C52E, 1.0)
-                p.dot(x + k.0 - 4.0, FLOOR + k.1 - 11.0, k.2 * 0.32)
-                p.dot(x + k.0 + 6.0, FLOOR + k.1 - 5.0, k.2 * 0.24)
-            }
-        }
+        mine(w, mut p, team, cam)
         statue(w, mut p, team, cam)
     }
+    for s in w.stains { if s.life > 0.0 { let x = s.x - cam; p.ink(0x8E0F1C, night.pen.low(s.life * 0.12, 0.7)); p.pill(x - s.size, s.y - s.size * 0.25, s.size * 2.0, s.size * 0.5, s.size * 0.25); p.pill(x + s.size * 0.8, s.y + 1.0, s.size * 0.8, s.size * 0.25, s.size * 0.12) } }
+    night.fx.draw(w.show, mut p, cam, true)
     // Those further back are drawn first.
     for band in 0..6 {
         for u in w.units {
@@ -521,14 +804,14 @@ fn world(w: War, mut p: night.pen.Pen, party: bool) {
             if u.dead > 0.0 {
                 if u.dead > 3.4 && ((u.dead * 12.0).to_u32()) % 2 == 0 { continue }
                 p.turn(x, y, -u.face * night.pen.low(u.dead * 4.0, 1.5))
-                stick(mut p, Unit { sore: 0.0, moving: 0.0, ..u }, x, y, 0.0, 0.0)
+                stick(mut p, Unit { sore: 0.0, moving: 0.0, ..u }, x, y, 0.0, 0.0, 1.0)
                 p.pop()
                 continue
             }
             let happy = party || (w.phase == 3 && u.team == 1) || ((w.phase == 2 || w.phase == 4) && u.team == 0)
-            stick(mut p, u, x, y, swing, if happy { 0.05 + std.f32.abs(std.f32.sin(w.t * 6.0 + u.walk)) } else { 0.0 })
+            stick(mut p, u, x, y, swing, if happy { 0.05 + std.f32.abs(std.f32.sin(w.t * 6.0 + u.walk)) } else { 0.0 }, 1.0)
             if u.hp < LIFE[u.kind.to_u64()] {
-                let top = y - if u.kind == 4 { 90.0 } else { 54.0 }
+                let top = y - if u.kind == 4 { 104.0 } else { 66.0 }
                 p.ink(0x000000, 0.6)
                 p.rect(x - 11.0, top, 22.0, 4.0)
                 p.ink(if u.team == 0 { 0x4CC04A } else { 0xE8323E }, 1.0)
@@ -540,25 +823,32 @@ fn world(w: War, mut p: night.pen.Pen, party: bool) {
     for a in w.arrows {
         if a.on == 0 { continue }
         let v = std.f32.sqrt(a.vx * a.vx + a.vy * a.vy) + 0.01
-        p.line(a.x - cam, a.y, a.x - cam - a.vx / v * 15.0, a.y - a.vy / v * 15.0, 1.8)
+        let x = a.x - cam
+        let dx = a.vx / v
+        let dy = a.vy / v
+        if a.on == 1 { p.ink(0xFFFFFF, 0.22); p.line(x - dx * 16.0, a.y - dy * 16.0, x - dx * 40.0, a.y - dy * 40.0, 1.6) }
+        p.ink(0x2A1A0E, 1.0)
+        p.line(x, a.y, x - dx * 17.0, a.y - dy * 17.0, 2.2)
+        p.ink(scarf(a.team), 1.0)
+        p.line(x - dx * 13.0, a.y - dy * 13.0, x - dx * 18.0, a.y - dy * 18.0, 4.2)
+        if a.on == 1 { p.ink(0xE8EEF4, 1.0); p.tri(x + dx * 5.0, a.y + dy * 5.0, x - dy * 2.6, a.y + dx * 2.6, x + dy * 2.6, a.y - dx * 2.6) }
     }
     for s in w.specks { if s.life > 0.0 { p.ink(s.color, night.pen.low(s.life * 2.0, 1.0)); p.dot(s.x - cam, s.y, s.size) } }
+    night.fx.draw(w.show, mut p, cam, false)
+    if w.battle == 4 { p.ink(0xFFFFFF, 0.9); for i in 0..70 { let k = i.to_f32(); p.dot((k * 131.0 + std.f32.sin(w.t + k) * 14.0 + 6480.0 - cam * 0.7) % 720.0, (k * 71.0 + w.t * (30.0 + k % 20.0)) % 380.0, 1.0 + (k % 3.0) * 0.7) } }
+    if w.battle == 2 { for i in 0..26 { let k = i.to_f32(); p.ink(if i % 2 == 0 { 0xFFB03A } else { 0xFF6A1E }, 0.8); p.dot((k * 113.0 + std.f32.sin(w.t * 0.8 + k) * 22.0 + 6480.0 - cam * 0.8) % 720.0, 380.0 - (k * 61.0 + w.t * (16.0 + k % 13.0)) % 360.0, 0.9 + (k % 3.0) * 0.4) } }
 }
 
 fn panel(mut w: War, mut p: night.pen.Pen, i: night.pen.In) {
-    p.fade(0.0, 376.0, night.pen.W, 64.0, 0x4A4F5A, 0x1C1E24)
-    p.ink(0xFFFFFF, 0.25)
-    p.rect(0.0, 376.0, night.pen.W, 1.5)
+    night.fx.shelf(mut p, 376.0)
     let me = w.sides[0]
     for k in 1..5 {
         let x = 10.0 + (k - 1).to_f32() * 92.0
         let can = me.gold >= COST[k]
         let over = i.over(x, 382.0, 86.0, 52.0)
-        p.ink(0x000000, 0.5)
-        p.pill(x, 383.0, 86.0, 53.0, 7.0)
-        p.fade(x + 1.0, 383.0, 84.0, 50.0, if can { if over { 0xFFD27A } else { 0xF2B33D } } else { 0x7C7F86 }, if can { 0xC9701A } else { 0x4B4E55 })
+        night.fx.plate(mut p, x, 383.0, 86.0, 50.0, if can { 0xD98A2B } else { 0x5D6068 }, can && over)
         let u = Unit { kind: k.to_u32(), team: 0, struck: 1, x: 0.0, y: 0.0, hp: 1.0, cool: 0.0, walk: 0.0, load: 0.0, work: 0.0, dead: 0.0, sore: 0.0, face: 1.0, moving: 0.0 }
-        if k == 4 { stick_small(mut p, x + 19.0, 429.0) } else { stick(mut p, u, x + 18.0, 429.0, 0.0, 0.0) }
+        stick(mut p, u, x + 21.0, 430.0, 0.0, 0.0, if k == 4 { 0.46 } else { 0.78 })
         p.ink(0xFFFFFF, 1.0)
         p.text(NAMES[k], x + 82.0, 398.0, 10.0, 2.0)
         p.text("${COST[k].to_u32()}", x + 82.0, 413.0, 13.0, 2.0)
@@ -580,9 +870,7 @@ fn panel(mut w: War, mut p: night.pen.Pen, i: night.pen.In) {
     for k in 0..3 {
         let x = 386.0 + k.to_f32() * 110.0
         let on = w.sides[0].order == words[k].1
-        p.ink(0x000000, 0.5)
-        p.pill(x, 383.0, 104.0, 53.0, 7.0)
-        p.fade(x + 1.0, 383.0, 102.0, 50.0, if on { 0xFF6A5E } else { 0x8A9099 }, if on { 0xA00F1C } else { 0x474B54 })
+        night.fx.plate(mut p, x, 383.0, 104.0, 50.0, if on { 0xD7142A } else { 0x5D6470 }, i.over(x, 382.0, 104.0, 52.0))
         p.ink(0xFFFFFF, 1.0)
         p.text(words[k].0, x + 52.0, 410.0, 14.0, 1.0)
         p.ink(0xFFFFFF, 0.7)
@@ -627,20 +915,6 @@ fn panel(mut w: War, mut p: night.pen.Pen, i: night.pen.In) {
         p.ink(0xFFFFFF, 1.0)
         p.text(help, 360.0, 60.0, 12.0, 1.0)
     }
-}
-
-/// The giant for its button, where he would not fit.
-fn stick_small(mut p: night.pen.Pen, x: f32, y: f32) {
-    p.ink(0x17171C, 1.0)
-    p.line(x, y - 18.0, x - 6.0, y, 5.0)
-    p.line(x, y - 18.0, x + 6.0, y, 5.0)
-    p.line(x, y - 18.0, x, y - 31.0, 6.0)
-    p.dot(x, y - 38.0, 7.0)
-    p.line(x, y - 29.0, x + 10.0, y - 25.0, 4.5)
-    p.ink(0x5A3D22, 1.0)
-    p.line(x + 10.0, y - 23.0, x + 14.0, y - 40.0, 3.5)
-    p.ink(0x6E6A66, 1.0)
-    p.dot(x + 14.0, y - 41.0, 6.0)
 }
 
 @export("night_war_size") pub fn size() -> u32 { std.mem.size_of<War>().to_u32() }
@@ -696,6 +970,8 @@ fn stick_small(mut p: night.pen.Pen, x: f32, y: f32) {
     }
     w.t += dt
     w.since += dt
+    if w.shake > 0.0 { w.shake -= dt }
+    night.fx.step(mut w.show, dt * 0.7)
     for k in 0..96 { if w.specks[k].life > 0.0 { let s = w.specks[k]; s.life -= dt * 0.6; s.vy += 420.0 * dt; s.x += s.vx * dt; s.y += s.vy * dt; w.specks[k] = s } }
     let to = night.pen.clamp(home(if w.phase == 3 { 0 } else { 1 }) - 360.0, 0.0, LONG - night.pen.W)
     w.cam += (to - w.cam) * night.pen.low(dt * 5.0, 1.0)
