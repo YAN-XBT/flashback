@@ -76,7 +76,8 @@ function paint(g,v,n,text,quiet){
 }
 
 // ---- Sound ----
-let ear=null,quiet=store.get('quiet',false),hush=store.get('hush',false);const heard={};
+let ear=null,quiet=store.get('quiet',false),hush=store.get('hush',false),aired=false; // aired: the radio is playing
+const heard={};
 function tone(f,to,len,kind='square',loud=.05,wait=0){
   const t=ear.currentTime+wait,o=ear.createOscillator(),a=ear.createGain();
   o.type=kind;o.frequency.setValueAtTime(f,t);o.frequency.exponentialRampToValueAtTime(Math.max(to,20),t+len);
@@ -168,7 +169,7 @@ function loop(t){
     sharpen(now.canvas);
     turn(now.pencil,now.id,now.p,{keys:keys|(mouse.down?65536:0),hit,mx:mouse.x,my:mouse.y,click:mouse.click,dt},now.canvas.width);hit=0;mouse.click=0;
     const s=u32(now.p,3);
-    music(now.id==='ages'&&s[0]<2?s[1]:-1);
+    music(now.id==='ages'&&s[0]<2&&!aired?s[1]:-1);
     if(now.id==='keep'&&s[2]!==now.kept){now.kept=s[2];store.set('road',s[2])}
     if(now.id==='siege'&&s[1]!==now.kept){now.kept=s[1];store.set('battle',s[1])}
     if(now.id==='square'){const mark=s[1]+'/'+s[2];if(mark!==now.kept){now.kept=mark;store.set('level',s[1]);store.set('deaths',s[2])}}
@@ -211,6 +212,7 @@ async function boot(){
 // ---- Icons, dot by dot ----
 const DOTS={K:'#0b0708',R:'#d7142a',D:'#7c0a18',W:'#f3e9dc',G:'#8d8784'};
 const ART={
+  radio:['................','...........KK...','..........KGK...','.........KGK....','........KGK.....','.KKKKKKKKKKKKKK.','.KRRRRRRRRRRRRK.','.KRKKKKRRWWWWRK.','.KKWGGWKRWKWKRK.','.KKGKKGKRWWWWRK.','.KKGKKGKRRRRRRK.','.KKWGGWKRKRKRRK.','.KRKKKKRRRRRRRK.','.KDDDDDDDDDDDDK.','.KKKKKKKKKKKKKK.','................'],
   ages:['................','.....KKKK.......','....KWWWWK......','....KWKWKK......','....KWWWWK..KK..','.....KKKK..KRRK.','...KKRRRRKKRRRK.','..KRRRRRRRKRRK..','..KRKRRRRKKRK...','..KRKRRRRKWK....','...KKRRRRKK.....','....KDDDDK......','....KDKKDK......','....KDK.KDK.....','...KWWK.KWWK....','...KKKK.KKKK....'],
   keep:['.......KRRRR....','.......KRRRRR...','.......KRRR.....','.......K........','.KKK.KKKKK.KKK..','.KWK.KWWWK.KWK..','.KWKKKWWWKKKWK..','.KWWWWWWWWWWGK..','..KWWWWWWWWGK...','..KWWWKKWWWGK...','..KWWWKKWWWGK...','..KWWWWWWWWGK...','..KWWWKKKWWGK...','..KWWKDDDKWGK...','.KKWWKDDDKWGKK..','.KKKKKKKKKKKKK..'],
   siege:['.............KK.','............KWWK','...KKKK....KWWK.','..KRRRRK..KWWK..','..KRRRRK.KWWK...','..KRRRRKKWWK....','...KKKKKWWK.....','....KRKKWK......','..KKRRRRKK......','.KRKKRK.........','.KK.KRK.........','....KRK.........','...KRKRK........','..KRK.KRK.......','.KRK...KRK......','.KK.....KK......'],
@@ -228,12 +230,12 @@ const picture=id=>{const i=new Image();i.src=pictures[id];i.alt='';i.draggable=f
 $('drop').src=pictures.drop;
 
 // ---- The desk ----
-const DESK=[...LIST.map(id=>[id,GAMES[id].name,()=>play(id)]),['swf','Your old .swf',()=>flash()],['about','Read me',()=>about()],['bin','Recycle bin',()=>bin()]];
+const DESK=[...LIST.map(id=>[id,GAMES[id].name,()=>play(id)]),['swf','Your old .swf',()=>flash()],['radio','Night Radio',()=>radio()],['about','Read me',()=>about()],['bin','Recycle bin',()=>bin()]];
 for(const [id,name,open] of DESK){
   const b=el('button','icon '+id,picture(id),el('span','',name));b.title=GAMES[id]?.what||'';
   b.onclick=x=>{shut();if(x.pointerType==='touch'||x.pointerType==='pen'||x.detail===0)open();else{for(const o of document.querySelectorAll('.icon'))o.classList.toggle('picked',o===b);sound(1)}};
   b.ondblclick=open;$('icons').append(b);
-  const m=el('button','',picture(id),name);m.onclick=()=>{shut();open()};$('list').append(m);if(id==='swf')$('list').append(el('hr'));
+  const m=el('button','',picture(id),name);m.onclick=()=>{shut();open()};$('list').append(m);if(id==='radio')$('list').append(el('hr'));
 }
 $('desk').addEventListener('pointerdown',x=>{if(!x.target.closest('.icon'))for(const o of document.querySelectorAll('.icon'))o.classList.remove('picked')});
 $('tv').onclick=()=>{shut();document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen?.()};
@@ -325,7 +327,7 @@ function flash(files){
 }
 addEventListener('dragover',x=>{x.preventDefault();if(body.className==='')body.toggleAttribute('data-drop',true)});
 addEventListener('dragleave',x=>{if(!x.relatedTarget)body.removeAttribute('data-drop')});
-addEventListener('drop',x=>{x.preventDefault();body.removeAttribute('data-drop');const f=[...x.dataTransfer?.files||[]];if(f[0]&&body.className===''){wakeEar();flash(f)}});
+addEventListener('drop',x=>{x.preventDefault();body.removeAttribute('data-drop');const f=[...x.dataTransfer?.files||[]];if(f[0]&&body.className===''){wakeEar();if(songs(f).length&&!f.some(x=>/\.swf$/i.test(x.name)))radio(f);else flash(f)}});
 function bin(){
   const d=el('div','paper bin'),say=el('p','say','4 objects. Nobody came back for them.');
   for(const [name,size,word] of [['Flash Player','1996 – 2020','Too late to restore. That is why there is Blood.'],['toolbar_free_smileys.exe','666 KB','You know what you did.'],['homework_final_FINAL.doc','0 KB','It was empty the whole time.'],['one more level.txt','3:47 am','You promised.']]){const b=el('button','row',el('span','',name),el('i','',size));b.onclick=()=>{say.textContent=word;sound(10)};d.append(b)}
@@ -353,7 +355,7 @@ function pads(game){
     q.addEventListener('pointerdown',on(true));for(const n of['pointerup','pointercancel','pointerleave'])q.addEventListener(n,on(false));q.addEventListener('contextmenu',x=>x.preventDefault());d.append(q)}return d}));
 }
 function showMute(){for(const [id,name,off] of [['tunes','Music',hush],['mute','Sounds',quiet]]){$(id).setAttribute('aria-pressed',!off);$(id).title=name+(off?' off':' on')}}
-$('tunes').onclick=()=>{hush=!hush;store.set('hush',hush);showMute();wakeEar();sound(1)};
+$('tunes').onclick=()=>{hush=!hush;if(hush&&aired)RADIO.stop();store.set('hush',hush);showMute();wakeEar();sound(1)};
 $('mute').onclick=()=>{quiet=!quiet;store.set('quiet',quiet);showMute();wakeEar();sound(1)};showMute();
 
 // ---- Midnight, by the visitor's own clock. ?midnight=10 brings it ten seconds away, to try or to film. ----
