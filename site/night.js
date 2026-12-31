@@ -82,20 +82,23 @@ function tone(f,to,len,kind='square',loud=.05,wait=0){
   o.type=kind;o.frequency.setValueAtTime(f,t);o.frequency.exponentialRampToValueAtTime(Math.max(to,20),t+len);
   a.gain.setValueAtTime(loud,t);a.gain.exponentialRampToValueAtTime(.0001,t+len);o.connect(a).connect(desk||ear.destination);o.start(t);o.stop(t+len);
 }
-// What the games call by number. site/sound.js makes each of them in several takes.
+// What the games call by number. Each has several takes: recordings from site/sounds, the rest made by site/sound.js.
 const SOUNDS=['','click','bow','coin','sword','fall','boom','ready','build','squash','no','win','lose','horn','whistle','bigboom','rise','cannon','laser','club','stone','musket','rifle','heavy','magic','pick','arrow','rocks','fire','slap','glow','sling','plane','bell'];
-const takes={},lastTake={};let desk=null,hall=null,voices=0;
+const takes={},real={},lastTake={};let desk=null,hall=null,voices=0;
 function takeOf(name,n){const key=name+n;if(takes[key])return takes[key];const o=FOLEY.take(name,n),b=ear.createBuffer(1,o.length,FOLEY.R);b.copyToChannel(o,0);return takes[key]=b}
+// An mp3 opens with a moment of silence, which would make a blow late.
+function trim(b){const d=b.getChannelData(0);let i=0;while(i<d.length&&Math.abs(d[i])<.004)i++;if(i<64||i===d.length)return b;const o=ear.createBuffer(1,d.length-i,b.sampleRate);o.copyToChannel(d.subarray(i),0);return o}
 function setUp(){ // everything meets at one desk, which holds back the peaks when a battle gets loud
   desk=ear.createDynamicsCompressor();desk.threshold.value=-14;desk.knee.value=10;desk.ratio.value=5;desk.attack.value=.002;desk.release.value=.16;desk.connect(ear.destination);
   const n=ear.sampleRate*1.6|0,b=ear.createBuffer(2,n,ear.sampleRate);for(let c=0;c<2;c++){const d=b.getChannelData(c);let z=0;for(let i=0;i<n;i++){z+=((Math.random()*2-1)-z)*(.55-.4*i/n);d[i]=z*Math.exp(-i/n*6)}}
   hall=ear.createConvolver();hall.buffer=b;const wet=ear.createGain();wet.gain.value=.5;hall.connect(wet).connect(desk);
+  for(const [name,n] of Object.entries(FOLEY.REC))for(let i=1;i<=n;i++)reach(`sounds/${name}${i}.mp3`).then(r=>{if(!r.ok)throw 0;return r.arrayBuffer()}).then(b=>new Promise((y,n)=>ear.decodeAudioData(b,y,n))).then(b=>(real[name]??=[]).push(trim(b))).catch(()=>{});
   // The takes are made in quiet moments, a few milliseconds at a time.
-  const list=Object.entries(FOLEY.MADE).flatMap(([k,m])=>Array.from({length:m[1]},(_,i)=>[k,i+1])).sort((a,b)=>a[1]-b[1]),soon=window.requestIdleCallback?f=>requestIdleCallback(f,{timeout:900}):f=>setTimeout(f,40),next=()=>{const x=list.shift();if(!x)return;takeOf(...x);soon(next)};soon(next);
+  const list=Object.entries(FOLEY.MADE).filter(([k])=>!FOLEY.REC[k]).flatMap(([k,m])=>Array.from({length:m[1]},(_,i)=>[k,i+1])).sort((a,b)=>a[1]-b[1]),soon=window.requestIdleCallback?f=>requestIdleCallback(f,{timeout:900}):f=>setTimeout(f,40),next=()=>{const x=list.shift();if(!x)return;takeOf(...x);soon(next)};soon(next);
 }
 function strike(name,{wait=0,loud=1,bend=.06,wide=.35}={}){
-  const m=FOLEY.MADE[name];let n=1+Math.random()*m[1]|0;if(n===lastTake[name])n=n%m[1]+1;lastTake[name]=n;
-  const s=ear.createBufferSource(),g=ear.createGain();s.buffer=takeOf(name,n);s.playbackRate.value=1+(Math.random()*2-1)*bend;g.gain.value=loud;s.connect(g);
+  const got=real[name],m=got?got.length:FOLEY.MADE[name][1];let n=1+Math.random()*m|0;if(n===lastTake[name])n=n%m+1;lastTake[name]=n;
+  const s=ear.createBufferSource(),g=ear.createGain();s.buffer=got?got[n-1]:takeOf(name,n);s.playbackRate.value=1+(Math.random()*2-1)*bend;g.gain.value=loud;s.connect(g);
   if(ear.createStereoPanner&&wide){const p=ear.createStereoPanner();p.pan.value=(Math.random()*2-1)*wide;g.connect(p).connect(desk)}else g.connect(desk);
   voices++;s.onended=()=>voices--;s.start(ear.currentTime+wait);
 }

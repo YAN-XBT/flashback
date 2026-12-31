@@ -79,6 +79,8 @@ const FOLEY=(()=>{
   };
   // One take, evened out so that the loudest point is exactly what the table says and both ends are silent.
   function take(name,n){const [len,,loud,f]=MADE[name],k=studio(n*977+name.length*131+name.charCodeAt(0)*7+name.charCodeAt(1)),o=k.tape(len);f(k,o);let z=0,y=0,m=0;for(let i=0;i<o.length;i++){const x=o[i];y=x-z+.9965*y;z=x;o[i]=y*Math.min(1,i/24);m=Math.max(m,Math.abs(o[i]))}const g=loud/(m||1),e=Math.min(1500,o.length>>2);for(let i=0;i<o.length;i++)o[i]*=g*Math.min(1,(o.length-i)/e);return o}
-  return{R,MADE,take};
+  // Blows, shots and blasts are real recordings, sounds/<name><take>.mp3 (tools/foley.py). What is made above stands in until they are loaded.
+  const REC={sword:11,fall:5,stone:4,rocks:4,bow:4,arrow:4,pick:4,coin:4,ready:4,build:4,club:4,slap:4,squash:4,boom:4,bigboom:2,cannon:3,musket:4,rifle:4,heavy:3,fire:4,magic:4,laser:3,sling:4,horn:3};
+  return{R,MADE,REC,take};
 })();
 if(typeof module!=='undefined')module.exports=FOLEY;

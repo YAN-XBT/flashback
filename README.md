@@ -1,5 +1,7 @@
 # FLASHBACK
 
+Made by [YAN-XBT](https://github.com/YAN-XBT). Follow me on X: [@Yan_xbt](https://x.com/Yan_xbt)
+
 Flash died on December 31, 2020. Blood brought it back: here are five new browser games in the old spirit, written in [Blood](https://blood-lang.org).
 
 - **Cave to Chrome**: one road, two bases, five ages from clubs to mechs. Kill, learn, evolve. With its own march.
@@ -14,7 +16,7 @@ These are not the old games and not Flash. Nothing was taken from them. No cooki
 
 ## How it works
 
-All rules, movement and pictures are in `src/` (Blood), built into one `night.wasm`. Each frame a game writes a list of shapes; `site/night.js` draws them, passes on keys and clicks, and plays the sounds, which `site/sound.js` makes from scratch: no recordings.
+All rules, movement and pictures are in `src/` (Blood), built into one `night.wasm`. Each frame a game writes a list of shapes; `site/night.js` draws them, passes on keys and clicks, and plays the sounds. Swords, bows, blasts and horns are real recordings, cut and layered by `tools/foley.py` (`site/sounds/CREDITS.md`); music, clicks and a few others are made by `site/sound.js`.
 
 ## Build and check
 
@@ -31,7 +33,7 @@ node tools/jelly.js    # lets the computer play itself
 
 To open it, serve the folder `site/`, for example `python -m http.server --directory site`.
 
-The headline font is Anton, under the SIL Open Font License (`site/anton-license.txt`).
+The headline font is Anton, under the SIL Open Font License (`site/anton-license.txt`). All recordings are CC0; thanks to their authors, listed in `site/sounds/CREDITS.md`.
 
 ## Your own old .swf
 
