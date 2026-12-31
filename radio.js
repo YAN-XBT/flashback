@@ -20,6 +20,11 @@ RADIO.play=n=>{
 RADIO.stop=()=>{aired=false;RADIO.box?.pause();RADIO.show()};
 RADIO.flip=()=>{if(aired)RADIO.stop();else RADIO.play(Math.max(RADIO.at,0))};
 RADIO.go=d=>{const n=RADIO.list.length;if(!n)return;RADIO.play(((RADIO.at<0?(d>0?-1:0):RADIO.at)+d+n)%n)};
+// Some servers can't send a file from the middle. Then the whole track is fetched first, and the jump is made inside it.
+RADIO.jump=async to=>{
+  const b=RADIO.box,t=RADIO.list[RADIO.at],s=b.seekable;if(s.length&&s.end(s.length-1)>=to-.5){b.currentTime=to;return}
+  try{const r=await reach(t.src);if(!r.ok)return;const own=URL.createObjectURL(await r.blob());t.src=own;if(RADIO.list[RADIO.at]!==t)return;b.src=own;b.currentTime=to;if(aired)await b.play()}catch{}
+};
 const songs=files=>[...files].filter(f=>/^(audio|video)\//.test(f.type)||/\.(mp3|mp4|webm|ogg|oga|wav|m4a|aac|flac|opus|wma)$/i.test(f.name));
 RADIO.add=files=>{
   const from=RADIO.list.length,got=songs(files);if(!got.length){RADIO.say='NOT A MUSIC FILE';RADIO.show();sound(10);return}
@@ -52,7 +57,7 @@ function radio(files){
   u.time=el('b','time','0:00');u.title=el('div','title');u.seek=range('seek','Position in the track',1000,0);u.rows=el('div','songs');
   u.prev=b('key','◀◀','Previous track',()=>RADIO.go(-1));u.flip=b('key main','▶','Play',RADIO.flip);u.next=b('key','▶▶','Next track',()=>RADIO.go(1));
   const loud=range('loud','Volume',100,store.get('volume',.6)*100);loud.oninput=()=>RADIO.volume(loud.value/100);
-  u.seek.oninput=()=>{u.held=true};u.seek.onchange=()=>{u.held=false;const x=RADIO.box;if(x&&isFinite(x.duration))x.currentTime=u.seek.value/1000*x.duration};
+  u.seek.oninput=()=>{u.held=true};u.seek.onchange=()=>{u.held=false;const x=RADIO.box;if(x&&isFinite(x.duration))RADIO.jump(u.seek.value/1000*x.duration)};
   const pick=document.createElement('input');pick.type='file';pick.accept='audio/*,video/*';pick.multiple=true;pick.hidden=true;pick.onchange=()=>{if(pick.files[0])RADIO.add(pick.files);pick.value=''};
   const add=el('button','more','ADD YOUR MP3');add.onclick=()=>pick.click();
   const d=el('div','tuner',el('div','screen',el('div','up',u.time,wave),u.title),u.seek,el('div','row1',u.prev,u.flip,u.next,el('label','vol',el('span','','VOL'),loud)),u.rows,el('div','row2',add,el('span','','Your files stay on your computer.')),pick);
