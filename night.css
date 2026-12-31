@@ -90,8 +90,8 @@ hr{border:0;height:2px;background:#0c0708;border-bottom:1px solid #4a3337;margin
 .task{flex:0 1 170px;min-width:0;height:34px;display:flex;align-items:center;gap:7px;padding:0 9px;box-shadow:var(--out);background:#241a1c}
 .task img{width:16px;height:16px;flex:none}.task span{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 .task[aria-pressed=true]{box-shadow:var(--in);background:#0f0a0b;font-weight:bold}
-#mute{height:34px;padding:0 10px;font-size:11px;color:#cdbfba;white-space:nowrap}
-#mute[aria-pressed=true]{color:#8d8784;text-decoration:line-through}
+.ear{height:34px;padding:0 10px;font-size:11px;color:#f3e9df;white-space:nowrap;box-shadow:var(--out)}.ear::before{content:'';display:inline-block;width:7px;height:7px;margin-right:6px;background:#ff2d45}
+.ear[aria-pressed=false]{color:#a39a96;box-shadow:var(--in);text-decoration:line-through}.ear[aria-pressed=false]::before{background:#3b3335}
 #clock{height:34px;padding:0 12px;box-shadow:var(--in);line-height:33px;white-space:nowrap;font-variant-numeric:tabular-nums}
 #clock b{color:#ff4a5c;font-size:15px}
 
@@ -119,11 +119,11 @@ hr{border:0;height:2px;background:#0c0708;border-bottom:1px solid #4a3337;margin
  #by{left:12px;top:calc(18px + (100vw - 24px) / 4.13 * 1.12);font-size:7vw}
  #icons{left:0;right:0;top:calc(18px + (100vw - 24px) / 4.13 * 1.12 + 7vw * 1.5 + 22px);flex-flow:row wrap;justify-content:center;gap:12px 6px}
  .icon{width:31vw}.icon img{width:56px;height:56px}
- .task span,#mute{font-size:11px}#clocklabel,.task span{display:none}.task{flex:0 0 36px;padding:0 10px}#clock{padding:0 8px}
+ .task span{font-size:11px}.ear{font-size:10px;padding:0 6px}.ear::before{margin-right:4px}#clocklabel,.task span{display:none}.task{flex:0 0 36px;padding:0 10px}#clock{padding:0 8px}
  #tasks{overflow:hidden}
 }
 @media (max-height:640px) and (min-width:761px){.icon{padding:4px}.icon img{width:36px;height:36px}}
-@media (max-height:470px){:root{--bar:36px}#start,.task,#clock,#mute{height:29px;line-height:28px}.win header{height:26px}.win header button{height:22px}
+@media (max-height:470px){:root{--bar:36px}#start,.task,#clock,.ear{height:29px;line-height:28px}.win header{height:26px}.win header button{height:22px}
  .game .pads{position:absolute;left:0;right:0;bottom:4px;pointer-events:none;opacity:.8;justify-content:space-between;padding:0 6px}.game footer{position:absolute;inset:auto 0 0;min-height:0}.pads button{pointer-events:auto}.pads>div{flex-basis:150px;grid-auto-rows:46px}}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 

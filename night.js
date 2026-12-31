@@ -76,7 +76,7 @@ function paint(g,v,n,text,quiet){
 }
 
 // ---- Sound ----
-let ear=null,quiet=store.get('quiet',false);const heard={};
+let ear=null,quiet=store.get('quiet',false),hush=store.get('hush',false);const heard={};
 function tone(f,to,len,kind='square',loud=.05,wait=0){
   const t=ear.currentTime+wait,o=ear.createOscillator(),a=ear.createGain();
   o.type=kind;o.frequency.setValueAtTime(f,t);o.frequency.exponentialRampToValueAtTime(Math.max(to,20),t+len);
@@ -115,7 +115,7 @@ const ROOTS=[38,34,41,36,43,38,34,33],MINOR=[1,0,0,0,1,1,0,0];
 const TUNE=['74 . 77 76 74 . 69 .','70 . 74 72 70 . 65 .','69 . 72 74 77 . 76 74','76 . 72 . 67 72 76 79','82 . 79 77 74 . 79 .','77 . 76 74 69 . 74 .','74 77 82 81 77 . 74 .','76 . 73 . 69 73 76 81'].map(x=>x.split(' '));
 const score={at:0,when:0,on:false},hz=n=>440*2**((n-69)/12);
 function music(age){
-  if(age<0||quiet||!ear||ear.state!=='running'){score.on=false;return}
+  if(age<0||hush||!ear||ear.state!=='running'){score.on=false;return}
   const t=ear.currentTime;if(!score.on){score.on=true;score.at=0;score.when=t+.08}
   if(score.when<t-.2)score.when=t+.03;
   while(score.when<t+.14){sixteenth(score.at++,Math.max(score.when-t,0),age);score.when+=.1}
@@ -352,7 +352,8 @@ function pads(game){
     const on=v=>x=>{x.preventDefault();wakeEar();q.classList.toggle('down',v);if(v){keys|=b[1];hit|=b[1]}else keys&=~b[1]};
     q.addEventListener('pointerdown',on(true));for(const n of['pointerup','pointercancel','pointerleave'])q.addEventListener(n,on(false));q.addEventListener('contextmenu',x=>x.preventDefault());d.append(q)}return d}));
 }
-function showMute(){$('mute').textContent=quiet?'SOUND OFF':'SOUND ON';$('mute').setAttribute('aria-pressed',quiet)}
+function showMute(){for(const [id,name,off] of [['tunes','Music',hush],['mute','Sounds',quiet]]){$(id).setAttribute('aria-pressed',!off);$(id).title=name+(off?' off':' on')}}
+$('tunes').onclick=()=>{hush=!hush;store.set('hush',hush);showMute();wakeEar();sound(1)};
 $('mute').onclick=()=>{quiet=!quiet;store.set('quiet',quiet);showMute();wakeEar();sound(1)};showMute();
 
 // ---- Midnight, by the visitor's own clock. ?midnight=10 brings it ten seconds away, to try or to film. ----
