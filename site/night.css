@@ -122,10 +122,33 @@ hr{border:0;height:2px;background:#0c0708;border-bottom:1px solid #4a3337;margin
  .task span{font-size:11px}.ear{font-size:10px;padding:0 6px}.ear::before{margin-right:4px}#clocklabel,.task span{display:none}.task{flex:0 0 36px;padding:0 10px}#clock{padding:0 8px}
  #tasks{overflow:hidden}
 }
-@media (max-height:640px) and (min-width:761px){.icon{padding:4px}.icon img{width:36px;height:36px}}
+@media (max-height:780px) and (min-width:761px){#icons{gap:3px 8px;top:8px}.icon{width:124px;padding:2px 0;gap:3px}.icon img{width:36px;height:36px}}
 @media (max-height:470px){:root{--bar:36px}#start,.task,#clock,.ear{height:29px;line-height:28px}.win header{height:26px}.win header button{height:22px}
  .game .pads{position:absolute;left:0;right:0;bottom:4px;pointer-events:none;opacity:.8;justify-content:space-between;padding:0 6px}.game footer{position:absolute;inset:auto 0 0;min-height:0}.pads button{pointer-events:auto}.pads>div{flex-basis:150px;grid-auto-rows:46px}}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+
+/* The radio. */
+.tuner{padding:6px 4px 4px}
+.screen{background:#070405;box-shadow:var(--in);padding:10px 12px 9px}
+.up{display:flex;align-items:flex-end;justify-content:space-between;gap:12px}
+.time{font:400 50px/1 Anton,Impact,sans-serif;color:var(--blood);font-variant-numeric:tabular-nums}.playing .time{color:#ff4a5c}
+.wave{width:150px;height:52px}
+.title{overflow:hidden;white-space:nowrap;margin-top:8px;font:14px/1.4 Consolas,Menlo,"DejaVu Sans Mono",monospace;color:var(--bone)}
+.title span{display:inline-block}.title.runs{display:flex}.title.runs span{flex:none;padding-right:44px;animation:runs var(--s) linear infinite}
+@keyframes runs{from{transform:none}to{transform:translateX(-100%)}}
+.tuner input[type=range]{-webkit-appearance:none;appearance:none;background:none;height:24px;margin:0;cursor:pointer;touch-action:none}
+.tuner input::-webkit-slider-runnable-track{height:7px;background:#070405;box-shadow:var(--in)}.tuner input::-moz-range-track{height:7px;background:#070405;box-shadow:var(--in)}
+.tuner input::-webkit-slider-thumb{-webkit-appearance:none;width:14px;height:20px;margin-top:-7px;background:var(--blood);box-shadow:inset 1px 1px 0 #ff7a86,inset -1px -1px 0 #3c030b}.tuner input::-moz-range-thumb{width:14px;height:20px;border:0;border-radius:0;background:var(--blood);box-shadow:inset 1px 1px 0 #ff7a86,inset -1px -1px 0 #3c030b}
+.tuner input:disabled{opacity:.45;cursor:default}
+.seek{width:100%;display:block;margin:7px 0 5px!important}
+.row1{display:flex;align-items:center;gap:5px}
+.key{width:46px;height:36px;box-shadow:var(--out);background:#2c2023;text-align:center;font-size:12px;letter-spacing:-.12em}.key.main{width:62px;background:var(--blood);color:#fff;font-size:15px}.key:active{box-shadow:var(--in)}.key:disabled{color:#7d6f70;background:#241a1c;cursor:default}
+.vol{flex:1;display:flex;align-items:center;gap:8px;padding-left:9px;font-size:11px;color:#cdbfba}.loud{flex:1;width:0}
+.songs{margin-top:9px;max-height:min(190px,28vh);overflow:auto;background:#070405;box-shadow:var(--in);padding:3px;scrollbar-color:#6b1d2a #1b1416}
+.song{display:flex;width:100%;gap:10px;justify-content:space-between;padding:5px 8px;font:13px/1.4 Consolas,Menlo,"DejaVu Sans Mono",monospace;color:#cdbfba}.song span{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}.song i{font-style:normal;color:#a39a96;flex:none}
+.song:hover{background:#2c2023;color:#fff}.song[aria-current=true]{background:var(--dark);color:#fff}.song[aria-current=true] i{color:#fff}
+.row2{display:flex;align-items:center;gap:11px;margin-top:9px;font-size:11px;color:#a8a3a0}.more{flex:none;padding:7px 12px;box-shadow:var(--out);color:var(--bone);font-size:12px}
+@media (pointer:coarse){.key{height:44px}.song{padding:10px 8px}}
 
 /* Your own old file. */
 .flash{width:min(760px,calc(100vw - 16px))}
