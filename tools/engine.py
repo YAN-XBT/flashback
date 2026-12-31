@@ -30,5 +30,4 @@ with zipfile.ZipFile(R/'site/flashback-engine.zip','w',zipfile.ZIP_DEFLATED) as 
         n=p.relative_to(E)
         if p.is_file() and n.parts[0] not in('out','.blood'):
             i=zipfile.ZipInfo('flashback-engine/'+n.as_posix(),(2026,12,31,0,0,0));i.compress_type=zipfile.ZIP_DEFLATED;i.external_attr=(0o755 if p.suffix=='.sh' else 0o644)<<16;z.writestr(i,p.read_bytes())
-if (E/'out/game.html').exists():shutil.copyfile(E/'out/game.html',R/'site/coin-night.html')
 print('engine/ is up to date')

@@ -1,8 +1,8 @@
-/// COIN NIGHT: catch the coins, mind the bombs. A small game to start from: change it until it is yours.
+/// The starter: catch the coins, mind the bombs. It shows how the engine is used. Change it or replace it with your game.
 namespace game
 
 /// The name in the browser tab.
-pub const TITLE: str = "Coin Night"
+pub const TITLE: str = "My game"
 
 const FLOOR: f32 = 380.0
 
@@ -143,7 +143,7 @@ fn draw(g: Game, mut p: kit.pen.Pen) {
     }
     p.ink(0x000000, 0.45)
     p.rect(0.0, 0.0, kit.pen.W, kit.pen.H)
-    p.title(if g.phase == 0 { "COIN NIGHT" } else { "BOOM" }, 360.0, 160.0, 72.0, 0xFFFFFF)
+    p.title(if g.phase == 0 { "MY GAME" } else { "BOOM" }, 360.0, 160.0, 72.0, 0xFFFFFF)
     p.ink(0xFFFFFF, 1.0)
     p.text(if g.phase == 0 { "Catch the coins. Mind the bombs." } else { "Coins ${g.score}, best ${g.best}" }, 360.0, 200.0, 18.0, 1.0)
     if p.button(i, if g.phase == 0 { "PLAY" } else { "AGAIN" }, 280.0, 230.0, 160.0, 48.0, 0xD7142A) || i.pressed(kit.pen.SPACE) { begin(mut g) }

@@ -11,7 +11,7 @@
 Flash made it easy to build a game and share it: one file, one click, and it ran in the browser. Adobe ended support for Flash Player on December 31, 2020. FLASHBACK came out six years later to the day, so that people can make games like that again.
 
 - **One file in.** Rules, pictures and effects are all in `src/game.blood`.
-- **One file out.** `game.html` has the game and its sounds inside. The example is 182 KB.
+- **One file out.** `game.html` has the game and its sounds inside. The starter is 182 KB.
 - **Nothing to install for players.** Double click it, send it to a friend, or put it on any website.
 - **Ready for AI agents.** `AGENTS.md` teaches a coding agent the engine and the traps of Blood.
 
@@ -45,16 +45,14 @@ Open the engine folder in Claude Code, Codex or Cursor and say what you want: "m
 
 ## Made with FLASHBACK
 
-| | |
-| --- | --- |
-| [![Cave to Chrome](docs/cave-to-chrome.jpg)](https://yan-xbt.github.io/flashback/#ages) | [![Bloody Defence](docs/bloody-defence.jpg)](https://yan-xbt.github.io/flashback/#keep) |
-| **[Cave to Chrome](https://yan-xbt.github.io/flashback/#ages)**: two bases, one road, five ages from clubs to mechs. | **[Bloody Defence](https://yan-xbt.github.io/flashback/#keep)**: towers, a hero and soldiers against eight waves on each of three roads. |
-| [![Stick Siege](docs/stick-siege.jpg)](https://yan-xbt.github.io/flashback/#siege) | [![Roof Cat](docs/roof-cat.jpg)](https://yan-xbt.github.io/flashback/roof-cat.html) |
-| **[Stick Siege](https://yan-xbt.github.io/flashback/#siege)**: dig gold, train stickmen, break the red statue. | **[Roof Cat](https://yan-xbt.github.io/flashback/roof-cat.html)**: jump the gaps, eat the fish. Claude wrote it by following `AGENTS.md`. [Code](examples/roof-cat/game.blood) |
-| [![Coin Night](docs/coin-night.jpg)](https://yan-xbt.github.io/flashback/coin-night.html) | |
-| **[Coin Night](https://yan-xbt.github.io/flashback/coin-night.html)**: the example that comes with the engine, about 150 lines. [Code](engine/src/game.blood) | **Yours?** Open an issue with a link, I would love to see it. |
+| | | |
+| --- | --- | --- |
+| [![Cave to Chrome](docs/cave-to-chrome.jpg)](https://yan-xbt.github.io/flashback/#ages) | [![Bloody Defence](docs/bloody-defence.jpg)](https://yan-xbt.github.io/flashback/#keep) | [![Stick Siege](docs/stick-siege.jpg)](https://yan-xbt.github.io/flashback/#siege) |
+| **[Cave to Chrome](https://yan-xbt.github.io/flashback/#ages)**: two bases, one road, five ages from clubs to mechs. | **[Bloody Defence](https://yan-xbt.github.io/flashback/#keep)**: towers, a hero and soldiers against eight waves on each of three roads. | **[Stick Siege](https://yan-xbt.github.io/flashback/#siege)**: dig gold, train stickmen, break the red statue. |
 
-The first three live on the desktop of the [site](https://yan-xbt.github.io/flashback/) and take 152 KB together, before sounds. [More about them and the site](docs/games.md).
+They take 152 KB together, before sounds. Their code is in [`src`](src). [More about them and the site](docs/games.md).
+
+Made a game? Open an issue with a link, I would love to see it.
 
 ## Old .swf files
 
@@ -68,8 +66,7 @@ In the picture: Age of War, opened from a file on the player's own computer. It 
 
 | Folder | What is in it |
 | --- | --- |
-| [`engine`](engine) | the engine, ready to copy: guide, notes for AI agents, example game |
-| [`examples`](examples) | more games for the engine; copy one over `engine/src/game.blood` to build it |
+| [`engine`](engine) | the engine, ready to copy: guide, notes for AI agents, starter code |
 | [`src`](src) | the code of the three games on the site |
 | [`site`](site) | the site, a retro desktop with the games |
 | [`tools`](tools) | checks that play the games, and scripts that prepare sounds and the engine |

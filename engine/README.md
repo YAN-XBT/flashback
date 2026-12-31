@@ -8,7 +8,7 @@ It does not run old `.swf` files. It is for making new games.
 
 1. Install [Blood](https://blood-lang.org) 0.0.25 and `wasm-ld`, which is part of LLVM: `winget install LLVM.LLVM` on Windows, `brew install lld` on a Mac, `apt install lld` on Debian and Ubuntu.
 2. Run `make.cmd` on Windows, or `bash make.sh` anywhere else.
-3. Open `out/game.html`. That is Coin Night, the example.
+3. Open `out/game.html`. That is the starter, a tiny game about catching coins. It is there to be replaced.
 4. Change `src/game.blood` and run it again.
 
 Built and tried on Windows so far. If something does not work on a Mac or Linux, please open an issue.
@@ -80,6 +80,6 @@ To use your own, replace the files, for example `sounds/coin1.mp3` to `coin3.mp3
 
 ## What it does not have
 
-No editor, no picture files, no physics, no music. The [games on the site](https://yan-xbt.github.io/flashback/) are made with the same drawing, input and effects, and [their code](https://github.com/YAN-XBT/flashback/tree/main/src) shows how far this goes. A smaller second example, Roof Cat, is in [`examples`](https://github.com/YAN-XBT/flashback/tree/main/examples).
+No editor, no picture files, no physics, no music. The [games on the site](https://yan-xbt.github.io/flashback/) are made with the same drawing, input and effects, and [their code](https://github.com/YAN-XBT/flashback/tree/main/src) shows how far this goes.
 
 MIT License. Made by [YAN-XBT](https://github.com/YAN-XBT).
