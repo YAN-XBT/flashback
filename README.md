@@ -1,6 +1,6 @@
 # FLASHBACK
 
-FLASHBACK is a small retro desktop that runs in your browser. It has five new games in the spirit of the Flash era, a radio, and a player for your own old `.swf` files.
+FLASHBACK is a small retro desktop that runs in your browser. It has three new games in the spirit of the Flash era, a radio, and a player for your own old `.swf` files.
 
 ![The FLASHBACK desktop](docs/desktop.jpg)
 
@@ -10,7 +10,7 @@ FLASHBACK is a small retro desktop that runs in your browser. It has five new ga
 
 Adobe ended support for Flash Player on December 31, 2020, and the browser games many of us grew up on stopped opening. This site came out on the same date six years later to bring that feeling back for New Year's night: a desktop full of icons, a double click, and a game that starts at once.
 
-The second reason is [Blood](https://blood-lang.org), a young programming language. All five games are written in it, rules and pictures included, and together they take 163 KB compressed. The site shows what the language can do in a browser.
+The second reason is [Blood](https://blood-lang.org), a young programming language. All three games are written in it, rules and pictures included, and together they take 152 KB compressed. The site shows what the language can do in a browser.
 
 ## The games
 
@@ -40,22 +40,6 @@ Dig gold, train an army, and break the red statue before they break yours. Miner
 
 **Controls:** `1` `2` `3` `4` train, `Q` retreat, `S` defend, `E` attack, arrow keys look around.
 
-### Square's Bad Day
-
-![Level 7 of Square's Bad Day, full of moving dots](docs/squares-bad-day.jpg)
-
-Get to the blue, take every coin, touch nothing else. Ten levels of dots that never stop, and a counter that remembers every death. It is hard, but fair: a program in this repository proves that every level can be done.
-
-**Controls:** arrow keys or `W` `A` `S` `D`.
-
-### Jelly Volley
-
-![Two jellies and a beach ball in Jelly Volley](docs/jelly-volley.jpg)
-
-Beach volleyball for two jellies. Play with a friend on one keyboard, or alone against the computer, easy or hard. First to seven wins.
-
-**Controls:** red jelly `A` `W` `D`, green jelly arrow keys. Alone, either set works.
-
 ## Your own old .swf
 
 ![An old Flash game running in the window for your own .swf](docs/your-swf.jpg)
@@ -76,7 +60,7 @@ A small player that keeps going while you play. It comes with five free tracks, 
 - **Separate MUSIC and SOUNDS buttons** on the taskbar.
 - **Recorded sounds.** Swords, bows, blasts and horns are real recordings, not beeps.
 - **Fireworks at midnight** by your own clock. To see them early, open the page with [`?midnight=10`](https://yan-xbt.github.io/flashback/?midnight=10): they start ten seconds later. From January 1 to 7 there is also a Fireworks button in the menu.
-- **Saved progress.** Bloody Defence, Stick Siege and Square's Bad Day remember how far you got, in your own browser.
+- **Saved progress.** Bloody Defence and Stick Siege remember how far you got, in your own browser.
 - **Phones.** On a small screen the games open full size, with buttons to touch where a game needs them.
 - **Private.** No cookies, no counters and no requests to other sites.
 
@@ -90,11 +74,9 @@ You need Blood 0.0.25, `wasm-ld` (part of LLVM) and Node.
 
 ```
 bash build.sh
-node tools/solve.js    # proves that all ten levels can be done
 node tools/ages.js     # plays whole wars on all three levels
 node tools/keep.js     # lets a plain player hold the three roads
 node tools/war.js      # plays whole battles, then presses random keys
-node tools/jelly.js    # lets the computer play itself
 ```
 
 To open it, serve the folder `site/`, for example `python -m http.server --directory site`.

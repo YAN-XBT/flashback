@@ -1,4 +1,0 @@
-// Lets the computer play JELLY VOLLEY against itself and counts points and rallies.
-require('./lib')().then(({e,A,pen,input,u32,f32})=>{const S=A(e.night_jelly_size());for(const mode of [0,1]){e.night_jelly_new(S,77);let pts=[0,0],was=1,t=0;for(let i=0;i<60*60*10;i++){e.night_jelly(S,pen,input({demo:1}));t+=1/60;const ph=u32(S,1)[0];u32(S,2)[1]=mode;if(ph!=was&&ph>1)pts[f32(S,16)[5]<360?1:0]++;was=ph}console.log(['easy','hard'][mode]+', 10 minutes: points red/green',pts.join('/'),'seconds per point',(t/(pts[0]+pts[1])).toFixed(1))}});
-// Someone who only stands still must lose soon.
-require('./lib')().then(({e,A,pen,input,u32})=>{const S=A(e.night_jelly_size());for(const seed of [3,9,27]){e.night_jelly_new(S,seed);e.night_jelly(S,pen,input({hit:256}));let t=0;while(u32(S,1)[0]!=3&&t<600){e.night_jelly(S,pen,input());t+=1/60}console.log('standing still loses after',t.toFixed(0),'s')}});
