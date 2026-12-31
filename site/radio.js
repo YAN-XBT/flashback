@@ -20,7 +20,7 @@ RADIO.play=n=>{
 RADIO.stop=()=>{aired=false;RADIO.box?.pause();RADIO.show()};
 RADIO.flip=()=>{if(aired)RADIO.stop();else RADIO.play(Math.max(RADIO.at,0))};
 RADIO.go=d=>{const n=RADIO.list.length;if(!n)return;RADIO.play(((RADIO.at<0?(d>0?-1:0):RADIO.at)+d+n)%n)};
-const songs=files=>[...files].filter(f=>/^audio\//.test(f.type)||/\.(mp3|ogg|oga|wav|m4a|aac|flac|opus|wma)$/i.test(f.name));
+const songs=files=>[...files].filter(f=>/^(audio|video)\//.test(f.type)||/\.(mp3|mp4|webm|ogg|oga|wav|m4a|aac|flac|opus|wma)$/i.test(f.name));
 RADIO.add=files=>{
   const from=RADIO.list.length,got=songs(files);if(!got.length){RADIO.say='NOT A MUSIC FILE';RADIO.show();sound(10);return}
   for(const f of got){const m=f.name.replace(/\.[^.]+$/,'').replace(/_/g,' ').trim(),i=m.indexOf(' - ');RADIO.list.push({name:i>0?m.slice(i+3):m,by:i>0?m.slice(0,i):'',src:URL.createObjectURL(f),own:true})}
@@ -53,7 +53,7 @@ function radio(files){
   u.prev=b('key','◀◀','Previous track',()=>RADIO.go(-1));u.flip=b('key main','▶','Play',RADIO.flip);u.next=b('key','▶▶','Next track',()=>RADIO.go(1));
   const loud=range('loud','Volume',100,store.get('volume',.6)*100);loud.oninput=()=>RADIO.volume(loud.value/100);
   u.seek.oninput=()=>{u.held=true};u.seek.onchange=()=>{u.held=false;const x=RADIO.box;if(x&&isFinite(x.duration))x.currentTime=u.seek.value/1000*x.duration};
-  const pick=document.createElement('input');pick.type='file';pick.accept='audio/*';pick.multiple=true;pick.hidden=true;pick.onchange=()=>{if(pick.files[0])RADIO.add(pick.files);pick.value=''};
+  const pick=document.createElement('input');pick.type='file';pick.accept='audio/*,video/*';pick.multiple=true;pick.hidden=true;pick.onchange=()=>{if(pick.files[0])RADIO.add(pick.files);pick.value=''};
   const add=el('button','more','ADD YOUR MP3');add.onclick=()=>pick.click();
   const d=el('div','tuner',el('div','screen',el('div','up',u.time,wave),u.title),u.seek,el('div','row1',u.prev,u.flip,u.next,el('label','vol',el('span','','VOL'),loud)),u.rows,el('div','row2',add,el('span','','Your files stay on your computer.')),pick);
   const w=RADIO.win=frame('radio','Night Radio',d,356);w.root.classList.add('radio');u.root=w.root;RADIO.ui=u;w.gone=()=>{RADIO.ui=null;RADIO.stop()};
