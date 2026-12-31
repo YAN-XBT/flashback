@@ -2,13 +2,11 @@
 // hands over keys and clicks, and makes the sounds.
 'use strict';
 const $=id=>document.getElementById(id), W=720, H=440, body=document.body;
-const LIST=['ages','keep','siege','square','jelly'];
+const LIST=['ages','keep','siege'];
 const GAMES={
   ages:{name:'Cave to Chrome',what:'From clubs to mechs in one war. Kill, learn, evolve.',fn:'night_ages',keys:'<b>1</b><b>2</b><b>3</b> train &nbsp; <b>4</b> gun &nbsp; <b>Q</b> strike from above &nbsp; <b>E</b> evolve &nbsp; <b>←</b><b>→</b> look around',pads:[[['◀',1],['▶',2]]]},
   keep:{name:'Bloody Defence',what:'Build towers, move the hero, let nobody through.',fn:'night_keep',keys:'click a sign to build &nbsp; click the road to move the hero &nbsp; soldiers: <b>MOVE MEN</b> &nbsp; <b>Q</b> fire rain <b>E</b> helpers <b>space</b> next wave',pads:[]},
   siege:{name:'Stick Siege',what:'Dig gold. Train stickmen. Break the red statue.',fn:'night_war',keys:'<b>1</b><b>2</b><b>3</b><b>4</b> train &nbsp; <b>Q</b> retreat <b>S</b> defend <b>E</b> attack &nbsp; <b>←</b><b>→</b> look around',pads:[[['◀',1],['▶',2]]]},
-  square:{name:"Square's Bad Day",what:'Ten levels of dots that never stop. It counts your deaths.',fn:'night_square',keys:'<b>←</b><b>↑</b><b>↓</b><b>→</b> or <b>W</b><b>A</b><b>S</b><b>D</b>',pads:[[null,['▲',4],null,['◀',1],['▼',8],['▶',2]]]},
-  jelly:{name:'Jelly Volley',what:'Two jellies, one net, one keyboard. Grab a friend.',fn:'night_jelly',keys:'red <b>A</b><b>W</b><b>D</b> &nbsp; green <b>←</b><b>↑</b><b>→</b> &nbsp; alone: either',pads:[[['◀',16],['▲',64],['▶',32]],[['◀',1],['▲',4],['▶',2]]]},
 };
 const CODES={ArrowLeft:1,ArrowRight:2,ArrowUp:4,ArrowDown:8,KeyA:16,KeyD:32,KeyW:64,KeyS:128,Space:256,Enter:256,Digit1:512,Digit2:1024,Digit3:2048,Digit4:4096,Numpad1:512,Numpad2:1024,Numpad3:2048,Numpad4:4096,KeyQ:8192,KeyE:16384};
 const store={get(k,d){try{return JSON.parse(localStorage['night.'+k])??d}catch{return d}},set(k,v){try{localStorage['night.'+k]=JSON.stringify(v)}catch{}}};
@@ -160,8 +158,6 @@ function fresh(id,p,demo){
   if(id==='ages')e.night_ages_new(p,luck(),1);
   if(id==='keep')e.night_keep_new(p,luck(),store.get('road',0));
   if(id==='siege')e.night_war_new(p,luck(),demo?0:store.get('battle',0));
-  if(id==='square')e.night_square_new(p,luck(),demo?2:store.get('level',0),demo?0:store.get('deaths',0));
-  if(id==='jelly')e.night_jelly_new(p,luck());
 }
 function turn(g,id,p,o,wide){
   const u=u32(inp,8),f=f32(inp,8);u[0]=o.keys||0;u[1]=o.hit||0;f[2]=o.mx??-1;f[3]=o.my??-1;u[4]=o.click?1:0;f[5]=o.dt;u[6]=party;u[7]=o.demo?1:0;
@@ -182,7 +178,6 @@ function loop(t){
     music(now.id==='ages'&&s[0]<2&&!aired?s[1]:-1);
     if(now.id==='keep'&&s[2]!==now.kept){now.kept=s[2];store.set('road',s[2])}
     if(now.id==='siege'&&s[1]!==now.kept){now.kept=s[1];store.set('battle',s[1])}
-    if(now.id==='square'){const mark=s[1]+'/'+s[2];if(mark!==now.kept){now.kept=mark;store.set('level',s[1]);store.set('deaths',s[2])}}
   }else{
     music(-1);
     const alive=body.className===''&&!still&&upper()?.id!=='swf',cover=Math.max(innerWidth,innerHeight*W/H);
@@ -215,7 +210,7 @@ $('wake').onclick=async()=>{
 function heartbeat(){if(quiet||!ear||ear.state!=='running')return;tone(70,38,.16,'sine',.5);tone(58,34,.2,'sine',.4,.17)}
 async function boot(){
   body.className='booting';const out=$('boot');let skip=false;const go=()=>skip=true;addEventListener('pointerdown',go);addEventListener('keydown',go);
-  for(const [s,ms] of [['BLOOD BIOS 0.0.25',260],['',60],['Looking for Flash Player ...... NOT FOUND',420],['Looking for Blood ............. OK',260],['Five games, '+weight+' ............. OK',260],['Homework ...................... IGNORED',380],['',60],['Starting FLASHBACK',420]]){out.textContent+=s+'\n';if(s&&!quiet&&ear?.state==='running')strike('click',{loud:.8});if(!skip)await wait(ms)}
+  for(const [s,ms] of [['BLOOD BIOS 0.0.25',260],['',60],['Looking for Flash Player ...... NOT FOUND',420],['Looking for Blood ............. OK',260],['Three games, '+weight+' ............. OK',260],['Homework ...................... IGNORED',380],['',60],['Starting FLASHBACK',420]]){out.textContent+=s+'\n';if(s&&!quiet&&ear?.state==='running')strike('click',{loud:.8});if(!skip)await wait(ms)}
   removeEventListener('pointerdown',go);removeEventListener('keydown',go);out.textContent='';
 }
 
@@ -226,8 +221,6 @@ const ART={
   ages:['................','.....KKKK.......','....KWWWWK......','....KWKWKK......','....KWWWWK..KK..','.....KKKK..KRRK.','...KKRRRRKKRRRK.','..KRRRRRRRKRRK..','..KRKRRRRKKRK...','..KRKRRRRKWK....','...KKRRRRKK.....','....KDDDDK......','....KDKKDK......','....KDK.KDK.....','...KWWK.KWWK....','...KKKK.KKKK....'],
   keep:['.......KRRRR....','.......KRRRRR...','.......KRRR.....','.......K........','.KKK.KKKKK.KKK..','.KWK.KWWWK.KWK..','.KWKKKWWWKKKWK..','.KWWWWWWWWWWGK..','..KWWWWWWWWGK...','..KWWWKKWWWGK...','..KWWWKKWWWGK...','..KWWWWWWWWGK...','..KWWWKKKWWGK...','..KWWKDDDKWGK...','.KKWWKDDDKWGKK..','.KKKKKKKKKKKKK..'],
   siege:['.............KK.','............KWWK','...KKKK....KWWK.','..KRRRRK..KWWK..','..KRRRRK.KWWK...','..KRRRRKKWWK....','...KKKKKWWK.....','....KRKKWK......','..KKRRRRKK......','.KRKKRK.........','.KK.KRK.........','....KRK.........','...KRKRK........','..KRK.KRK.......','.KRK...KRK......','.KK.....KK......'],
-  square:['................','.KKKKKKKKKKKKKK.','.KRRRRRRRRRRRRK.','.KRRRRRRRRRRRDK.','.KRRKKRRRRKKRDK.','.KRRWKRRRRWKRDK.','.KRRKKRRRRKKRDK.','.KRRRRRRRRRRRDK.','.KRRRRRRRRRRRDK.','.KRRRKKKKKKRRDK.','.KRRKWWWWWWKRDK.','.KRRRRRRRRRRRDK.','.KRRRRRRRRRRRDK.','.KDDDDDDDDDDDDK.','.KKKKKKKKKKKKKK.','................'],
-  jelly:['..........KKKK..','.........KWWWWK.','.........KWWWGK.','.........KWWGGK.','..........KKKK..','................','.....KKKKKK.....','...KKRRRRRRKK...','..KRRRRRRRRRRK..','.KRWWRRRRKKRRRK.','.KRWRRRRKWWKRRK.','KRRRRRRRKWKKRRRK','KRRRRRRRRKKRRRRK','KRRRRRRRRRRRRRDK','KDDDDDDDDDDDDDDK','KKKKKKKKKKKKKKKK'],
   about:['..KKKKKKKKKK....','..KWWWWWWWWKK...','..KWWWWWWWWKWK..','..KWRRRRWWWKKKK.','..KWWWWWWWWWWWK.','..KWRRRRRRRRWWK.','..KWWWWWWWWWWWK.','..KWRRRRRRWWWWK.','..KWWWWWWWWWWWK.','..KWRRRRRRRRWWK.','..KWWWWWWWWWWWK.','..KWRRRRRWWWWWK.','..KWWWWWWWWWWWK.','..KWWWWWWWWWWWK.','..KKKKKKKKKKKKK.','................'],
   bin:['.....KKKKKK.....','..KKKKGGGGKKKK..','.KGGGGGGGGGGGGK.','.KKKKKKKKKKKKKK.','..KWGGGGGGGGDK..','..KWGKGKGKGGDK..','..KWGKGKGKGGDK..','..KWGKGKGKGGDK..','..KWGKGKGKGGDK..','..KWGKGKGKGGDK..','..KWGKGKGKGGDK..','..KWGKGKGKGGDK..','..KWGKGKGKGGDK..','..KWGGGGGGGGDK..','..KKKKKKKKKKKK..','................'],
   swf:['..KKKKKKKKKK....','..KWWWWWWWWKK...','..KWWWWWWWWKWK..','..KWWWWWWWWKKKK.','..KWWWWWWWWWWWK.','..KWWWRRRRRRWWK.','..KWWRRRRRRRWWK.','..KWWRRRWWWWWWK.','..KWWRRRRRWWWWK.','..KWWRRRRRWWWWK.','..KWWRRRWWWWWWK.','..KWWRRRWWWWWWK.','..KWWRRWWWWWWWK.','..KWWWWWWWWWWWK.','..KKKKKKKKKKKKK.','................'],
@@ -298,7 +291,7 @@ function play(id){
   w.fit();w.place(40);if(small())w.grow(true);front(w);sound(1);
 }
 function about(first){
-  const d=el('div','paper');d.innerHTML='<h2>WRITTEN IN BLOOD</h2><p>Flash died on December 31, 2020. Blood brought the feeling back: five new games, <b class="kb"></b> together.</p><p class="how"></p><button class="go">PLAY CAVE TO CHROME</button><p class="who">Made by <b>YAN-XBT</b>. <a href="https://x.com/Yan_xbt" target="_blank" rel="noopener">Follow @Yan_xbt on X</a></p><p class="fine">Every rule of the games is written in <a href="https://blood-lang.org">Blood</a>. New games, not the old ones, and no Flash inside them. No cookies, no counters; your progress stays in this browser. Old files are played by <a href="https://ruffle.rs">Ruffle</a>, an open Flash player that is not ours. Not affiliated with Adobe.</p>';
+  const d=el('div','paper');d.innerHTML='<h2>WRITTEN IN BLOOD</h2><p>Flash died on December 31, 2020. Blood brought the feeling back: three new games, <b class="kb"></b> together.</p><p class="how"></p><button class="go">PLAY CAVE TO CHROME</button><p class="who">Made by <b>YAN-XBT</b>. <a href="https://x.com/Yan_xbt" target="_blank" rel="noopener">Follow @Yan_xbt on X</a></p><p class="fine">Every rule of the games is written in <a href="https://blood-lang.org">Blood</a>. New games, not the old ones, and no Flash inside them. No cookies, no counters; your progress stays in this browser. Old files are played by <a href="https://ruffle.rs">Ruffle</a>, an open Flash player that is not ours. Not affiliated with Adobe.</p>';
   d.querySelector('.kb').textContent=weight;d.querySelector('.how').textContent=matchMedia('(pointer:coarse)').matches?'Tap a game to open it.':'Double-click a game. Like you used to.';
   const w=frame('about','Read me',d,400);d.querySelector('.go').onclick=()=>{w.close();play('ages')};
   if(!w.root.style.left){w.place(first?innerWidth*.24:0,first?innerHeight*.17:0);w.keep();front(w)}
