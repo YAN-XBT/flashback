@@ -1,0 +1,9 @@
+// Plays CAVE TO CHROME with a plain plan on all three levels, then presses keys at random.
+require('./lib')().then(({e,A,pen,input,f32,u32,size})=>{const S=A(e.night_ages_size()),C=S+40;
+const play=(level,seed,slow,lazy)=>{let r=seed*7919+1;const rnd=()=>(r=(r*1103515245+12345)&0x7fffffff)/0x7fffffff;e.night_ages_new(S,seed*7919,level);e.night_ages(S,pen,input({hit:[512,1024,2048][level]}));
+let t=0,n=0,wish=0,ages=[];while(u32(S,1)[0]==1&&t<1500){let hit=0;n++;const c=u32(C,18),g=f32(C,18);if(!lazy&&n%slow==0){const m=u32(S+184,12*40),f=f32(S+184,12*40);let foes=0;for(let i=0;i<40;i++)if(m[i*12]&&m[i*12+1]==1&&f[i*12+9]==0)foes++;
+const need=[480,1500,3800,9000,1e9][c[0]],price=[15,25,90][wish]*[1,2.1,4.4,9.2,19.5][c[0]];if(g[11]>=need){hit=16384;ages.push(t|0)}else if(g[16]<=0&&foes>=5)hit=8192;else if(c[1]<=c[0]&&g[10]>150*[1,2.1,4.4,9.2,19.5][c[0]])hit=4096;else if(g[10]>=price){hit=[512,1024,2048][wish];const x=rnd();wish=x<.4?0:x<.75?1:2}}
+e.night_ages(S,pen,input({hit,dt:.05}));t+=.05}return ['','STUCK','won','lost'][u32(S,1)[0]]+' '+(t|0)+'s ages '+(u32(C,1)[0]+1)+':'+(u32(C+72,1)[0]+1)};
+for(const [name,slow,lazy] of [['quick',10,0],['slow',50,0],['does nothing',10,1]])for(let l=0;l<3;l++){const o=[];for(let s=1;s<=(lazy?2:7);s++)o.push(play(l,s,slow,lazy));console.log(name,['easy','normal','hard'][l]+':',o.join(' | '))}
+let r=1,most=0;const rnd=()=>(r=(r*1103515245+12345)&0x7fffffff)/0x7fffffff;e.night_ages_new(S,5,1);let keys=0;const t0=performance.now();for(let i=0;i<120000;i++){if(i%7==0)keys=rnd()*65536|0;e.night_ages(S,pen,input({keys:keys|(rnd()<.1?65536:0),hit:rnd()<.2?rnd()*65536|0:0,mx:rnd()*720,my:rnd()*440,click:rnd()<.1?1:0,dt:rnd()*.08,party:i%5000>4700?1:0,demo:i%30000>15000?1:0}));most=Math.max(most,size())}
+console.log('120000 random frames, no trap; longest list',most,'of 60000;',((performance.now()-t0)/120000).toFixed(3),'ms a frame')});

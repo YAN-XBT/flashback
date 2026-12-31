@@ -1,7 +1,8 @@
-# ONE MORE NIGHT
+# FLASHBACK
 
-Flash died on December 31, 2020. For one more night, here are three new browser games in the old spirit, written in [Blood](https://blood-lang.org).
+Flash died on December 31, 2020. Blood brought it back: here are four new browser games in the old spirit, written in [Blood](https://blood-lang.org).
 
+- **Cave to Chrome**: one road, two bases, five ages from clubs to mechs. Kill, learn, evolve. With its own march.
 - **Stick Siege**: dig gold, train stickmen, break the red statue. Five battles.
 - **Square's Bad Day**: ten levels of dots that never stop. It counts your deaths.
 - **Jelly Volley**: two jellies, one net. Two players on one keyboard, or alone.
@@ -21,8 +22,11 @@ You need Blood 0.0.25, `wasm-ld` (part of LLVM) and Node.
 ```
 bash build.sh
 node tools/solve.js    # proves that all ten levels can be done
+node tools/ages.js     # plays whole wars on all three levels
 node tools/war.js      # plays whole battles, then presses random keys
 node tools/jelly.js    # lets the computer play itself
 ```
 
 To open it, serve the folder `site/`, for example `python -m http.server --directory site`.
+
+The headline font is Anton, under the SIL Open Font License (`site/anton-license.txt`).
