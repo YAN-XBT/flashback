@@ -6,4 +6,4 @@ const need=[480,1500,3800,9000,1e9][c[0]],price=[15,25,90][wish]*[1,2.1,4.4,9.2,
 e.night_ages(S,pen,input({hit,dt:.05}));t+=.05}return ['','STUCK','won','lost'][u32(S,1)[0]]+' '+(t|0)+'s ages '+(u32(C,1)[0]+1)+':'+(u32(C+72,1)[0]+1)};
 for(const [name,slow,lazy] of [['quick',10,0],['slow',50,0],['does nothing',10,1]])for(let l=0;l<3;l++){const o=[];for(let s=1;s<=(lazy?2:7);s++)o.push(play(l,s,slow,lazy));console.log(name,['easy','normal','hard'][l]+':',o.join(' | '))}
 let r=1,most=0;const rnd=()=>(r=(r*1103515245+12345)&0x7fffffff)/0x7fffffff;e.night_ages_new(S,5,1);let keys=0;const t0=performance.now();for(let i=0;i<120000;i++){if(i%7==0)keys=rnd()*65536|0;e.night_ages(S,pen,input({keys:keys|(rnd()<.1?65536:0),hit:rnd()<.2?rnd()*65536|0:0,mx:rnd()*720,my:rnd()*440,click:rnd()<.1?1:0,dt:rnd()*.08,party:i%5000>4700?1:0,demo:i%30000>15000?1:0}));most=Math.max(most,size())}
-console.log('120000 random frames, no trap; longest list',most,'of 60000;',((performance.now()-t0)/120000).toFixed(3),'ms a frame')});
+console.log('120000 random frames, no trap; longest list',most,'of 150000;',((performance.now()-t0)/120000).toFixed(3),'ms a frame')});

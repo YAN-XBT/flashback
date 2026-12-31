@@ -1,6 +1,6 @@
-// THE LAST KEEP: the plain player inside the game holds every road, an idle one must lose; then random keys and clicks.
+// BLOODY DEFENCE: the plain player inside the game holds every road, an idle one must lose; then random keys and clicks.
 require('./lib')().then(({e,A,pen,input,f32,u32,size})=>{const S=A(e.night_keep_size()),V=['','STUCK','held','lost'];
 const run=(map,seed,demo)=>{e.night_keep_new(S,seed*7919,map);e.night_keep(S,pen,input({hit:[512,1024,2048][map]}));let t=0;const i32=()=>new Int32Array(e.memory.buffer,S,8);while(u32(S,1)[0]==1&&t<1500){e.night_keep(S,pen,input({dt:.05,demo,hit:!demo&&t<1?256:0}));t+=.05}return V[u32(S,1)[0]]+' '+(t|0)+'s hearts '+i32()[4]+' wave '+u32(S,8)[5]};
 for(let m=0;m<3;m++){console.log('road',m+1,'plain player:',[1,2,3,4,5,6].map(s=>run(m,s,1)).join(' | '));console.log('road',m+1,'nobody plays:',run(m,1,0))}
 let r=1,most=0;const rnd=()=>(r=(r*1103515245+12345)&0x7fffffff)/0x7fffffff;e.night_keep_new(S,5,2);let keys=0,won=0,lost=0;const t0=performance.now();for(let i=0;i<150000;i++){if(i%7==0)keys=rnd()*65536|0;e.night_keep(S,pen,input({keys,hit:rnd()<.1?rnd()*65536|0:0,mx:rnd()*720,my:rnd()*440,click:rnd()<.25?1:0,dt:rnd()*.08,party:i%5000>4700?1:0,demo:i%30000>20000?1:0}));most=Math.max(most,size());const p=u32(S,1)[0];if(p==2)won++;if(p==3)lost++}
-console.log('150000 random frames, no trap; frames on the end screens',won,lost,'; longest list',most,'of 60000;',((performance.now()-t0)/150000).toFixed(3),'ms a frame')});
+console.log('150000 random frames, no trap; frames on the end screens',won,lost,'; longest list',most,'of 150000;',((performance.now()-t0)/150000).toFixed(3),'ms a frame')});

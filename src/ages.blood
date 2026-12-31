@@ -21,7 +21,7 @@ const GUN: f32 = 70.0
 const HOT: f32 = 40.0
 const AGES: [str; 5] = ["STONE AGE", "IRON AGE", "GUNPOWDER", "MODERN WAR", "THE CHROME AGE"]
 const NAMES: [[str; 3]; 5] = [["CLUB", "SLING", "DINO"], ["SWORD", "ARCHER", "KNIGHT"], ["SABRE", "MUSKET", "CANNON"], ["TROOPER", "RIFLE", "TANK"], ["BLADE", "LASER", "MECH"]]
-const SKIES: [[u32; 5]; 5] = [[0xE9804A, 0xFFE2A0, 0xB8683F, 0x8C4A33, 0x9C6B3E], [0x5CB2E6, 0xE4F5FF, 0x8DBB7A, 0x5F9A54, 0x568C42], [0x7B6FA8, 0xFFC79A, 0x8A6E86, 0x5E4B66, 0x75683F], [0x59646B, 0xC9C2A6, 0x767B6D, 0x535A50, 0x65604B], [0x0A0620, 0x7A1D6E, 0x2A1352, 0x170B35, 0x1D1838]]
+const SKIES: [[u32; 5]; 5] = [[0xC4502E, 0xFFE2A0, 0x9A5238, 0x7A4530, 0xA8743F], [0x3F9BDC, 0xE4F5FF, 0x7E9DB8, 0x5F9A54, 0x5E9A44], [0x5E4F94, 0xFFC79A, 0x8A6E86, 0x5E4B66, 0x7D7040], [0x4C575E, 0xD3C9A4, 0x767B6D, 0x4A4F46, 0x6E6850], [0x0A0620, 0x9A2478, 0x2A1352, 0x1D1242, 0x2A2350]]
 /// How fast the other side gets its gold: easy, normal, hard.
 const WEALTH: [f32; 3] = [0.5, 0.72, 0.95]
 /// And how fast it trains.
@@ -357,361 +357,1026 @@ fn over(mut a: Ages, mut p: night.pen.Pen, lost: u32) {
 
 // ---- Pictures ----
 
-/// A box whose near edge is `dx` in front of x, whichever way it faces.
-fn box(mut p: night.pen.Pen, x: f32, f: f32, dx: f32, y: f32, w: f32, h: f32, r: f32) { p.pill(if f > 0.0 { x + dx } else { x - dx - w }, y, w, h, r) }
+// ---- Pictures ----
+// Everybody is drawn looking right and mirrored for the red side. First comes a dark edge, then the colours on a
+// sheet of their own, which gets a texture and light from the upper left before it lands in the picture.
+
 fn bar(mut p: night.pen.Pen, x: f32, f: f32, y: f32, x1: f32, y1: f32, x2: f32, y2: f32, w: f32) { p.line(x + f * x1, y + y1, x + f * x2, y + y2, w) }
 
 fn flag(team: u32) -> u32 { if team == 0 { 0x2F7BD9 } else { 0xD7142A } }
+fn shade(team: u32) -> u32 { if team == 0 { 0x1B4C8F } else { 0x8C0A1A } }
+fn neon(team: u32) -> u32 { if team == 0 { 0x38E8FF } else { 0xFF3B6B } }
 
-fn legs(mut p: night.pen.Pen, m: Body, x: f32, y: f32, c: u32) {
-    p.ink(c, 1.0)
-    for side in [1.0f32, -1.0] {
+const TROUSERS: [u32; 5] = [0xD99C6C, 0x5E4A36, 0xEFE8D8, 0x4B5533, 0x2A3150]
+const BOOTS: [u32; 5] = [0xD99C6C, 0x3A2A1E, 0x1D1A1C, 0x231E18, 0x8D9AB8]
+
+fn legs(mut p: night.pen.Pen, m: Body, x: f32, y: f32) {
+    let age = m.age.to_u64()
+    for side in [-1.0f32, 1.0] {
         let s = std.f32.sin(m.walk) * side * m.moving
-        p.line(x + side * 2.0, y - 14.0, x + s * 7.0 + side * 3.0, y - 2.0 - night.pen.high(std.f32.cos(m.walk) * side, 0.0) * 3.0 * m.moving, 5.5)
+        let up = night.pen.high(std.f32.cos(m.walk) * side, 0.0) * 3.0 * m.moving
+        let foot = (x + s * 7.0 + side * 3.0, y - 2.0 - up)
+        let knee = ((x + side * 2.0 + foot.0) * 0.5 + 1.6, y - 8.6 - up * 0.6)
+        p.ink(TROUSERS[age], 1.0)
+        p.line(x + side * 2.2, y - 15.0, knee.0, knee.1, 6.0)
+        p.line(knee.0, knee.1, foot.0, foot.1 - 1.0, 5.0)
+        p.ink(BOOTS[age], 1.0)
+        if age > 0 { p.line(foot.0, foot.1 - 4.0, foot.0, foot.1 - 1.0, 5.4) }
+        p.pill(foot.0 - 3.0, foot.1 - 2.4, 9.0, 4.6, 2.0)
+        if age == 4 { p.ink(neon(m.team), 1.0); p.dot(knee.0 + 1.0, knee.1, 1.5) }
+        if side < 0.0 && p.edge == 0.0 { p.ink(0x000000, 0.28); p.line(x - 2.2, y - 15.0, knee.0, knee.1, 6.0); p.line(knee.0, knee.1, foot.0, foot.1 - 1.0, 5.0) }
     }
 }
 
-const COAT: [u32; 5] = [0xB5763A, 0x9AA3AE, 0x33406E, 0x5C6B3C, 0x2B2F45]
-const TROUSERS: [u32; 5] = [0xE0A878, 0x5E4A36, 0xE8E2D4, 0x47522F, 0x15182A]
+fn arm(mut p: night.pen.Pen, x: f32, y: f32, hx: f32, hy: f32, sleeve: u32, hand: u32) {
+    let ex = (x + hx) * 0.5 - 1.0
+    let ey = (y + hy) * 0.5 + 2.6
+    p.ink(sleeve, 1.0)
+    p.line(x, y, ex, ey, 5.2)
+    p.line(ex, ey, hx, hy, 4.2)
+    p.ink(hand, 1.0)
+    p.dot(hx, hy, 2.8)
+}
+
+fn face(mut p: night.pen.Pen, x: f32, y: f32) {
+    p.ink(0xF0BE92, 1.0)
+    p.rect(x - 2.5, y + 5.0, 5.0, 5.0)
+    p.dot(x + 1.0, y, 7.8)
+    p.pill(x - 1.0, y, 9.0, 7.6, 3.5)
+    p.dot(x + 9.0, y + 1.6, 2.0)
+    if p.edge > 0.0 { return }
+    p.ink(0xD99C6C, 1.0)
+    p.dot(x - 2.6, y + 1.0, 2.3)
+    p.ink(0xE58F78, 0.6)
+    p.dot(x + 4.0, y + 3.2, 2.0)
+    p.ink(0xFFFFFF, 1.0)
+    p.pill(x + 3.6, y - 2.2, 4.0, 3.8, 1.8)
+    p.ink(0x1B1210, 1.0)
+    p.dot(x + 6.2, y - 0.4, 1.3)
+    p.line(x + 3.2, y - 3.8, x + 7.6, y - 2.9, 1.5)
+    p.line(x + 4.6, y + 5.0, x + 7.4, y + 4.6, 1.2)
+}
+
+fn blade(mut p: night.pen.Pen, x: f32, y: f32, a: f32, long: f32, w: f32, c: u32, hilt: u32) {
+    let cx = std.f32.cos(a)
+    let cy = std.f32.sin(a)
+    p.ink(0x4A2F1A, 1.0)
+    p.line(x - cx * 4.0, y - cy * 4.0, x + cx * 2.0, y + cy * 2.0, 2.6)
+    p.ink(hilt, 1.0)
+    p.dot(x - cx * 5.0, y - cy * 5.0, 1.8)
+    p.line(x + cx * 2.5 - cy * 4.0, y + cy * 2.5 + cx * 4.0, x + cx * 2.5 + cy * 4.0, y + cy * 2.5 - cx * 4.0, 2.4)
+    p.ink(c, 1.0)
+    p.shape(5)
+    let h = w * 0.5
+    p.point(x + cx * 4.0 - cy * h, y + cy * 4.0 + cx * h)
+    p.point(x + cx * (long - 4.0) - cy * h, y + cy * (long - 4.0) + cx * h)
+    p.point(x + cx * long, y + cy * long)
+    p.point(x + cx * (long - 4.0) + cy * h, y + cy * (long - 4.0) - cx * h)
+    p.point(x + cx * 4.0 + cy * h, y + cy * 4.0 - cx * h)
+    if p.edge == 0.0 { p.ink(0xFFFFFF, 0.9); p.line(x + cx * 5.0, y + cy * 5.0, x + cx * (long - 4.0), y + cy * (long - 4.0), w * 0.28) }
+}
+
+/// Fire at the end of a barrel.
+fn blast(mut p: night.pen.Pen, x: f32, y: f32, r: f32) {
+    if p.edge > 0.0 { return }
+    p.ink(0xFF8A2E, 0.9)
+    p.tri(x - r * 0.4, y - r * 0.8, x - r * 0.4, y + r * 0.8, x + r * 2.2, y)
+    p.tri(x, y - r * 1.3, x + r * 0.6, y, x + r * 0.3, y + r * 0.2)
+    p.tri(x, y + r * 1.3, x + r * 0.6, y, x + r * 0.3, y - r * 0.2)
+    p.ink(0xFFD25A, 1.0)
+    p.dot(x + r * 0.3, y, r * 0.8)
+    p.ink(0xFFFFFF, 1.0)
+    p.dot(x + r * 0.2, y, r * 0.4)
+}
 
 /// A man on foot. `swing` runs from 1 at the start of a blow to 0.
 fn man(mut p: night.pen.Pen, m: Body, x: f32, y: f32, swing: f32) {
-    let f = ahead(m.team)
     let age = m.age.to_u64()
     let bob = std.f32.abs(std.f32.sin(m.walk)) * 1.5 * m.moving
+    let sway = std.f32.sin(m.walk) * m.moving
     let top = y - bob
-    legs(mut p, m, x, y, TROUSERS[age])
-    p.ink(if m.sore > 0.0 { 0xFFFFFF } else { COAT[age] }, 1.0)
-    p.pill(x - 7.0, top - 31.0, 14.0, 19.0, 4.5)
-    p.ink(flag(m.team), 1.0)
-    if age == 0 { bar(mut p, x, f, top, -6.0, -29.0, 6.0, -15.0, 4.0) } else { p.rect(x - 7.0, top - 19.0, 14.0, 4.0) }
-    let skin: u32 = if age == 4 { 0xC7D3E0 } else { 0xF0BE92 }
-    p.ink(skin, 1.0)
-    p.dot(x + f, top - 38.0, 8.5)
+    let c = flag(m.team)
+    let dark = shade(m.team)
+    let skin: u32 = if age == 4 { 0xAEBBD6 } else { 0xF0BE92 }
+    let sleeve: u32 = [0xF0BE92u32, if m.kind == 0 { 0xAEB6C0 } else { 0x7A5A36 }, c, 0x5F6E40, 0xD5DDEC][age]
+    // What is carried on the back.
+    if age == 1 && m.kind == 1 { p.ink(0x6B4424, 1.0); p.line(x - 9.0, top - 33.0, x - 4.0, top - 17.0, 6.0); p.ink(0xF3E9DC, 1.0); for q in 0..3 { p.line(x - 11.0 + q.to_f32() * 2.4, top - 38.0, x - 9.0 + q.to_f32() * 1.6, top - 32.0, 1.8) } }
+    if age == 2 { p.ink(0x6B4A30, 1.0); p.pill(x - 13.0, top - 31.0, 8.0, 12.0, 2.0); p.ink(0xB9A98A, 1.0); p.pill(x - 14.0, top - 35.0, 9.0, 5.0, 2.5) }
+    if age == 3 { p.ink(0x434D2D, 1.0); p.pill(x - 14.0, top - 32.0, 9.0, 16.0, 3.0); p.ink(0x7A7B58, 1.0); p.pill(x - 13.5, top - 36.0, 9.0, 5.0, 2.5); p.ink(0x1D201A, 1.0); p.line(x - 12.0, top - 34.0, x - 14.0, top - 52.0, 1.0) }
+    if age == 4 { p.ink(0x55617F, 1.0); p.pill(x - 13.0, top - 33.0, 8.0, 17.0, 3.0); p.ink(neon(m.team), 1.0); p.rect(x - 12.0, top - 29.0, 2.4, 9.0) }
+    arm(mut p, x - 1.0, top - 27.0, x + 5.0 - sway * 4.0, top - 18.0, sleeve, skin)
+    legs(mut p, m, x, y)
+    // The body.
+    if age == 0 {
+        p.ink(0xF0BE92, 1.0)
+        p.pill(x - 7.0, top - 31.0, 14.5, 18.0, 5.0)
+        p.ink(0x9A5F2E, 1.0)
+        p.shape(8)
+        p.point(x - 8.0, top - 31.0); p.point(x - 1.0, top - 31.0); p.point(x + 8.0, top - 21.0); p.point(x + 8.0, top - 10.0); p.point(x + 4.0, top - 13.0); p.point(x + 0.5, top - 8.5); p.point(x - 3.5, top - 12.5); p.point(x - 8.5, top - 9.0)
+        if p.edge == 0.0 { p.ink(0x5E3718, 1.0); for q in [(-5.0f32, -26.0f32), (-1.0, -20.0), (-5.6, -16.0), (4.0, -17.0), (1.0, -26.0)] { p.dot(x + q.0, top + q.1, 1.5) } }
+        p.ink(c, 1.0)
+        p.line(x - 7.0, top - 18.0, x + 7.6, top - 16.6, 3.6)
+        p.ink(0xFFF4DC, 1.0)
+        for q in 0..4 { let u = q.to_f32(); p.tri(x - 3.0 + u * 3.0, top - 31.0 + u * 0.4, x - 0.6 + u * 3.0, top - 31.0 + u * 0.4, x - 1.8 + u * 3.0, top - 27.4) }
+    } else if age == 1 {
+        p.ink(if m.kind == 0 { 0x8E97A3 } else { 0x7A5A36 }, 1.0)
+        p.pill(x - 8.0, top - 32.0, 16.0, 21.0, 5.0)
+        if p.edge == 0.0 && m.kind == 0 { p.ink(0x4E5763, 0.8); for r in 0..5 { for q in 0..5 { p.dot(x - 6.0 + q.to_f32() * 3.0 + (r % 2).to_f32() * 1.4, top - 29.0 + r.to_f32() * 3.6, 0.8) } } }
+        p.ink(c, 1.0)
+        p.shape(6)
+        p.point(x - 5.0, top - 32.0); p.point(x + 5.5, top - 32.0); p.point(x + 6.5, top - 10.0); p.point(x + 2.0, top - 7.0); p.point(x - 2.0, top - 10.0); p.point(x - 6.5, top - 7.5)
+        if p.edge == 0.0 { p.ink(0xF6C52E, 1.0); p.line(x + 0.6, top - 29.0, x + 0.6, top - 21.0, 1.8); p.line(x - 2.6, top - 26.0, x + 3.8, top - 26.0, 1.8) }
+        p.ink(0x4A2F1A, 1.0)
+        p.rect(x - 8.0, top - 18.4, 16.0, 3.0)
+        p.ink(0xF6C52E, 1.0)
+        p.rect(x + 1.0, top - 19.0, 3.6, 4.0)
+    } else if age == 2 {
+        p.ink(c, 1.0)
+        p.pill(x - 8.0, top - 32.0, 16.0, 19.0, 5.0)
+        p.shape(4)
+        p.point(x - 8.0, top - 18.0); p.point(x + 2.0, top - 16.0); p.point(x - 4.0, top - 5.0); p.point(x - 12.0, top - 6.0)
+        if p.edge == 0.0 { p.ink(dark, 1.0); p.line(x - 7.0, top - 15.0, x - 10.0, top - 7.0, 2.0); p.ink(0xFFFFFF, 1.0); p.line(x - 5.0, top - 30.0, x + 6.0, top - 17.0, 2.6); p.line(x + 6.0, top - 30.0, x - 5.0, top - 17.0, 2.6); p.ink(0xF6C52E, 1.0); p.dot(x + 0.6, top - 23.6, 2.0); for q in 0..3 { p.dot(x + 7.0, top - 28.0 + q.to_f32() * 4.4, 1.0) } }
+        p.ink(0xF6C52E, 1.0)
+        p.pill(x - 9.0, top - 33.0, 8.0, 4.4, 2.0)
+        for q in 0..3 { p.line(x - 8.0 + q.to_f32() * 2.6, top - 30.0, x - 8.4 + q.to_f32() * 2.6, top - 26.4, 1.3) }
+    } else if age == 3 {
+        p.ink(0x5F6E40, 1.0)
+        p.pill(x - 8.0, top - 32.0, 16.0, 20.0, 5.0)
+        if p.edge == 0.0 { p.ink(0x46522E, 1.0); for q in [(-5.0f32, -16.0f32, 3.0f32), (4.0, -14.6, 2.4)] { p.dot(x + q.0, top + q.1, q.2) } }
+        p.ink(0x39452A, 1.0)
+        p.pill(x - 7.0, top - 31.0, 15.5, 14.0, 3.0)
+        p.ink(0x6B7447, 1.0)
+        for q in 0..3 { p.pill(x - 5.5 + q.to_f32() * 4.8, top - 23.0, 4.0, 5.6, 1.0) }
+        p.ink(c, 1.0)
+        p.pill(x - 6.0, top - 30.0, 7.0, 4.4, 1.2)
+        p.ink(0x231E18, 1.0)
+        p.rect(x - 8.0, top - 16.6, 16.0, 2.6)
+    } else {
+        p.ink(0x3A4259, 1.0)
+        p.pill(x - 7.0, top - 31.0, 14.0, 20.0, 5.0)
+        p.ink(0xE4EBF6, 1.0)
+        p.shape(6)
+        p.point(x - 8.0, top - 32.0); p.point(x + 7.0, top - 32.0); p.point(x + 9.4, top - 27.0); p.point(x + 6.6, top - 20.0); p.point(x - 5.0, top - 20.0); p.point(x - 9.0, top - 27.0)
+        if p.edge == 0.0 { p.ink(0x8D9AB8, 1.0); p.line(x - 6.0, top - 21.4, x + 6.0, top - 21.4, 1.6); p.line(x - 2.0, top - 31.0, x - 3.0, top - 22.0, 1.0); p.ink(neon(m.team), 1.0); p.dot(x + 3.6, top - 26.4, 2.7); p.ink(0xFFFFFF, 1.0); p.dot(x + 3.6, top - 26.4, 1.2); p.ink(neon(m.team), 0.35); p.dot(x + 3.6, top - 26.4, 5.4) }
+        p.ink(c, 1.0)
+        p.pill(x - 7.0, top - 18.0, 14.0, 4.0, 1.6)
+        p.ink(0xE4EBF6, 1.0)
+        p.dome(x - 3.0, top - 27.0, 5.6)
+    }
+    if p.edge == 0.0 { p.ink(0x000000, 0.16); p.pill(x - 8.0, top - 31.0, 5.0, 19.0, 2.5) }
     // What is worn on the head tells the age.
+    let hy = top - 39.0
+    if age < 4 { face(mut p, x, hy) }
     if age == 0 {
         p.ink(0x3A2417, 1.0)
-        p.dome(x, top - 39.0, 9.5)
-        p.dot(x - f * 7.0, top - 36.0, 4.5)
-        if m.kind == 0 { p.dot(x + f * 4.0, top - 32.0, 4.5) }
-    } else if age == 1 {
+        p.shape(9)
+        p.point(x + 8.0, hy - 4.0); p.point(x + 7.0, hy - 10.0); p.point(x + 1.0, hy - 13.0); p.point(x - 6.0, hy - 11.5); p.point(x - 12.0, hy - 5.0); p.point(x - 10.0, hy + 1.0); p.point(x - 13.0, hy + 6.0); p.point(x - 5.0, hy + 6.0); p.point(x - 3.0, hy - 4.0)
+        if p.edge == 0.0 { p.ink(0x6B4428, 1.0); p.line(x - 8.0, hy - 5.0, x - 4.0, hy - 10.0, 1.4); p.line(x - 10.0, hy + 3.0, x - 7.0, hy - 2.0, 1.4); p.line(x - 2.0, hy - 8.0, x + 4.0, hy - 9.4, 1.4) }
+        if m.kind == 0 { p.ink(0x3A2417, 1.0); p.shape(6); p.point(x - 2.0, hy + 3.0); p.point(x + 3.0, hy + 5.0); p.point(x + 8.6, hy + 4.0); p.point(x + 7.0, hy + 10.0); p.point(x + 3.0, hy + 13.0); p.point(x - 1.0, hy + 9.0); p.ink(0xFFF4DC, 1.0); p.line(x - 7.0, hy - 13.5, x + 3.0, hy - 10.0, 2.2); p.dot(x - 7.6, hy - 14.6, 1.7); p.dot(x - 8.4, hy - 12.8, 1.7) }
+        else { p.ink(c, 1.0); p.line(x - 9.0, hy - 4.6, x + 8.0, hy - 5.4, 3.0); p.ink(0x5BA548, 1.0); p.tri(x - 8.0, hy - 5.0, x - 5.0, hy - 6.0, x - 11.0, hy - 17.0) }
+    } else if age == 1 && m.kind == 0 {
         p.ink(0xC4CBD4, 1.0)
-        p.dome(x, top - 38.0, 9.8)
-        if m.kind == 0 { box(mut p, x, f, 4.0, top - 39.0, 3.5, 8.0, 1.0); p.ink(flag(m.team), 1.0); p.line(x, top - 48.0, x - f * 9.0, top - 52.0, 4.5) }
-        else { p.ink(0x3F6B3A, 1.0); p.dome(x, top - 38.0, 9.8); p.tri(x, top - 47.0, x - f * 14.0, top - 40.0, x - f * 4.0, top - 36.0) }
+        p.dome(x + 0.6, hy - 0.6, 10.0)
+        p.pill(x - 9.6, hy - 2.4, 20.6, 3.6, 1.4)
+        p.rect(x + 7.0, hy - 1.0, 2.8, 7.0)
+        p.pill(x - 9.0, hy - 1.0, 5.4, 10.0, 2.0)
+        if p.edge == 0.0 { p.ink(0xF6C52E, 1.0); p.line(x + 0.6, hy - 10.0, x + 0.6, hy - 3.0, 1.8); p.ink(0xFFFFFF, 0.6); p.line(x - 5.0, hy - 5.0, x - 2.0, hy - 8.4, 1.8); p.ink(0x6E7783, 1.0); for q in 0..5 { p.dot(x - 7.4 + q.to_f32() * 4.0, hy - 0.8, 0.8) } }
+        p.ink(c, 1.0)
+        p.shape(5)
+        p.point(x + 4.0, hy - 10.0); p.point(x + 1.0, hy - 17.0); p.point(x - 8.0, hy - 16.0 + sway); p.point(x - 15.0, hy - 6.0 + sway * 2.0); p.point(x - 6.0, hy - 9.0)
+    } else if age == 1 {
+        p.ink(0x3F6B3A, 1.0)
+        p.shape(7)
+        p.point(x + 7.4, hy - 4.0); p.point(x + 4.0, hy - 10.4); p.point(x - 4.0, hy - 11.0); p.point(x - 17.0, hy - 6.0); p.point(x - 9.4, hy - 2.0); p.point(x - 9.0, hy + 9.0); p.point(x - 3.0, hy + 6.0)
+        if p.edge == 0.0 { p.ink(0x5E9453, 1.0); p.line(x - 5.0, hy - 9.0, x + 4.0, hy - 8.4, 2.0) }
+        p.ink(c, 1.0)
+        p.line(x - 5.0, hy - 8.0, x - 12.0, hy - 18.0, 2.6)
     } else if age == 2 {
-        p.ink(0x1D1D26, 1.0)
-        if m.kind == 0 { p.tri(x - 14.0, top - 41.0, x + 14.0, top - 41.0, x, top - 54.0) } else { p.pill(x - 7.5, top - 58.0, 15.0, 17.0, 2.0); p.rect(x - 10.0, top - 43.0, 20.0, 3.0) }
-        p.ink(0xF6C52E, 1.0)
-        p.dot(x + f * 3.0, top - 45.5, 2.3)
+        p.ink(0x231B22, 1.0)
+        if m.kind == 0 {
+            p.dome(x, hy - 3.0, 8.4)
+            p.shape(5)
+            p.point(x - 15.0, hy - 5.0); p.point(x - 9.0, hy - 12.0); p.point(x + 1.0, hy - 7.0); p.point(x + 13.0, hy - 10.0); p.point(x + 14.0, hy - 3.0)
+            p.ink(0xF6C52E, 1.0)
+            p.line(x - 13.6, hy - 5.0, x + 13.0, hy - 3.6, 1.5)
+            p.ink(0xFFFFFF, 1.0)
+            p.line(x - 2.0, hy - 11.0, x - 11.0, hy - 17.0, 4.0)
+        } else {
+            p.shape(4)
+            p.point(x - 7.0, hy - 4.0); p.point(x - 8.6, hy - 20.0); p.point(x + 8.6, hy - 20.0); p.point(x + 7.6, hy - 4.0)
+            p.pill(x - 1.0, hy - 5.0, 13.0, 3.0, 1.4)
+            p.ink(0xF6C52E, 1.0)
+            p.line(x - 8.0, hy - 18.6, x + 8.0, hy - 18.6, 1.5)
+            p.shape(4)
+            p.point(x + 2.0, hy - 15.0); p.point(x + 6.0, hy - 11.4); p.point(x + 2.0, hy - 7.4); p.point(x - 2.0, hy - 11.4)
+            p.ink(c, 1.0)
+            p.line(x + 2.0, hy - 20.0, x + 2.0, hy - 27.0, 4.6)
+        }
+        p.ink(0xEFE8D8, 1.0)
+        p.line(x - 7.0, hy + 1.0, x - 9.0, hy + 7.0, 3.4)
     } else if age == 3 {
-        p.ink(0x4A5730, 1.0)
-        p.dome(x, top - 38.0, 10.5)
-        p.rect(x - 11.0, top - 40.0, 22.0, 3.5)
+        p.ink(0x55633A, 1.0)
+        p.dome(x + 0.4, hy - 1.0, 10.6)
+        p.pill(x - 11.0, hy - 3.0, 24.0, 4.0, 1.8)
+        if p.edge == 0.0 { p.ink(0x3C4728, 1.0); for q in 0..5 { p.line(x - 8.0 + q.to_f32() * 4.0, hy - 3.0, x - 5.0 + q.to_f32() * 3.0, hy - 10.4, 0.9) }; p.line(x - 8.6, hy - 6.0, x + 9.0, hy - 6.0, 0.9); p.ink(0x231E18, 1.0); p.line(x - 5.0, hy, x + 1.0, hy + 7.4, 1.3) }
+        p.ink(0x231E18, 1.0)
+        p.pill(x - 1.0, hy - 8.6, 11.0, 5.0, 2.2)
+        p.ink(0xFFB23A, 1.0)
+        p.pill(x + 1.0, hy - 7.6, 8.0, 2.8, 1.3)
     } else {
-        p.ink(0x1A1E33, 1.0)
-        p.dome(x, top - 37.0, 9.8)
-        p.ink(if m.team == 0 { 0x38E8FF } else { 0xFF3B6B }, 1.0)
-        box(mut p, x, f, 0.0, top - 41.0, 9.5, 4.0, 2.0)
+        p.ink(0x3A4259, 1.0)
+        p.rect(x - 2.5, hy + 5.0, 5.0, 5.0)
+        p.ink(0xE4EBF6, 1.0)
+        p.dot(x + 0.4, hy - 0.6, 9.2)
+        p.pill(x - 2.0, hy + 1.0, 11.0, 7.4, 3.0)
+        p.ink(0x131728, 1.0)
+        p.pill(x - 0.6, hy - 4.4, 11.4, 7.0, 3.0)
+        p.ink(neon(m.team), 1.0)
+        p.pill(x + 1.0, hy - 2.8, 9.4, 3.2, 1.6)
+        if p.edge == 0.0 { p.ink(0xFFFFFF, 1.0); p.pill(x + 6.4, hy - 2.2, 3.0, 1.4, 0.7); p.ink(neon(m.team), 0.3); p.dot(x + 6.0, hy - 1.0, 8.0); p.ink(0x8D9AB8, 1.0); p.line(x + 2.0, hy + 5.0, x + 7.0, hy + 5.0, 1.0); p.dot(x - 4.0, hy, 2.4) }
+        p.ink(c, 1.0)
+        p.shape(4)
+        p.point(x - 5.0, hy - 8.0); p.point(x + 3.0, hy - 9.6); p.point(x - 3.0, hy - 15.0); p.point(x - 10.0, hy - 12.0)
     }
-    if age < 4 { p.ink(0x1B1210, 1.0); p.dot(x + f * 5.0, top - 37.5, 1.4) }
-    let hand = (x + f * 9.0, top - 23.0)
     if m.kind == 0 {
-        let a = if swing > 0.0 { -2.2 + (1.0 - swing) * 2.7 } else { -1.0 }
-        let g = (x + f * (3.0 + std.f32.cos(a) * 8.0), top - 24.0 + std.f32.sin(a) * 7.0)
-        let long: f32 = if age == 3 { 13.0 } else { 20.0 }
-        let tip = (g.0 + f * std.f32.cos(a) * long, g.1 + std.f32.sin(a) * long)
-        p.ink([0x7A5230u32, 0xDCE3EA, 0xDCE3EA, 0xB9C1C9, 0x4DF3FF][age], 1.0)
-        if age == 4 && m.team == 1 { p.ink(0xFF4F7E, 1.0) }
-        p.line(g.0, g.1, tip.0, tip.1, if age == 0 { 5.0 } else { 3.4 })
-        if age == 0 { p.dot(tip.0, tip.1, 5.0) }
-        if age == 4 { p.ink(0xFFFFFF, 0.9); p.line(g.0, g.1, tip.0, tip.1, 1.2) }
-        p.ink(skin, 1.0)
-        p.line(x + f * 3.0, top - 25.0, g.0, g.1, 4.5)
-        if age == 1 || age == 3 {
-            p.ink(if age == 1 { flag(m.team) } else { 0x39452A }, 1.0)
-            if age == 1 { p.dot(x + f * 8.0, top - 20.0, 8.0); p.ink(0xF6C52E, 1.0); p.dot(x + f * 8.0, top - 20.0, 3.0) } else { box(mut p, x, f, 5.0, top - 32.0, 7.0, 24.0, 3.0) }
+        let a = if swing > 0.0 { -2.2 + (1.0 - swing) * 2.7 } else { -1.0 + sway * 0.12 }
+        let g = (x + 4.0 + std.f32.cos(a) * 8.0, top - 23.0 + std.f32.sin(a) * 7.0)
+        if swing > 0.15 && swing < 0.75 && p.edge == 0.0 { p.ink(if age == 4 { neon(m.team) } else { 0xFFFFFF }, 0.35); p.shape(4); p.point(g.0, g.1); p.point(g.0 + std.f32.cos(a) * 25.0, g.1 + std.f32.sin(a) * 25.0); p.point(g.0 + std.f32.cos(a - 0.5) * 26.0, g.1 + std.f32.sin(a - 0.5) * 26.0); p.point(g.0 + std.f32.cos(a - 1.1) * 20.0, g.1 + std.f32.sin(a - 1.1) * 20.0) }
+        if age == 0 {
+            let cx = std.f32.cos(a)
+            let cy = std.f32.sin(a)
+            p.ink(0x7A5230, 1.0)
+            p.line(g.0 - cx * 4.0, g.1 - cy * 4.0, g.0 + cx * 12.0, g.1 + cy * 12.0, 4.0)
+            p.line(g.0 + cx * 10.0, g.1 + cy * 10.0, g.0 + cx * 20.0, g.1 + cy * 20.0, 9.0)
+            p.ink(0xD5CEC2, 1.0)
+            for q in [(12.0f32, 1.0f32), (17.0, -1.0), (21.0, 1.0)] { p.line(g.0 + cx * q.0 - cy * 3.0 * q.1, g.1 + cy * q.0 + cx * 3.0 * q.1, g.0 + cx * q.0 - cy * 7.0 * q.1, g.1 + cy * q.0 + cx * 7.0 * q.1, 2.4) }
+        } else if age == 4 {
+            p.ink(0x3A4259, 1.0)
+            p.line(g.0 - std.f32.cos(a) * 4.0, g.1 - std.f32.sin(a) * 4.0, g.0 + std.f32.cos(a) * 4.0, g.1 + std.f32.sin(a) * 4.0, 4.0)
+            if p.edge == 0.0 { p.ink(neon(m.team), 0.3); p.line(g.0 + std.f32.cos(a) * 5.0, g.1 + std.f32.sin(a) * 5.0, g.0 + std.f32.cos(a) * 25.0, g.1 + std.f32.sin(a) * 25.0, 9.0) }
+            p.ink(neon(m.team), 1.0)
+            p.line(g.0 + std.f32.cos(a) * 5.0, g.1 + std.f32.sin(a) * 5.0, g.0 + std.f32.cos(a) * 25.0, g.1 + std.f32.sin(a) * 25.0, 4.0)
+            p.ink(0xFFFFFF, 1.0)
+            p.line(g.0 + std.f32.cos(a) * 5.0, g.1 + std.f32.sin(a) * 5.0, g.0 + std.f32.cos(a) * 24.0, g.1 + std.f32.sin(a) * 24.0, 1.6)
+        } else { blade(mut p, g.0, g.1, a, if age == 3 { 16.0 } else { 25.0 }, if age == 2 { 3.2 } else { 4.4 }, 0xD3DBE4, if age == 3 { 0x231E18 } else { 0xF6C52E }) }
+        arm(mut p, x + 1.0, top - 27.0, g.0, g.1, sleeve, skin)
+        if age == 1 {
+            p.ink(0xB9C1CC, 1.0)
+            p.dot(x + 8.0, top - 20.0, 9.6)
+            p.ink(c, 1.0)
+            p.dot(x + 8.0, top - 20.0, 7.8)
+            if p.edge == 0.0 { p.ink(dark, 1.0); p.tri(x + 8.0, top - 20.0, x + 15.0, top - 23.0, x + 14.0, top - 15.0); p.tri(x + 8.0, top - 20.0, x + 1.0, top - 17.0, x + 2.0, top - 25.0) }
+            p.ink(0xF6C52E, 1.0)
+            p.dot(x + 8.0, top - 20.0, 3.0)
+        } else if age == 3 {
+            p.ink(0x39452A, 1.0)
+            p.pill(x + 5.0, top - 36.0, 10.0, 30.0, 4.0)
+            p.ink(0x5B6A3C, 1.0)
+            p.pill(x + 6.6, top - 34.0, 6.8, 26.0, 3.0)
+            if p.edge == 0.0 { p.ink(0x9FD0E0, 0.9); p.pill(x + 7.4, top - 32.0, 5.4, 6.0, 1.4); p.ink(c, 1.0); p.rect(x + 6.6, top - 20.0, 6.8, 4.6) }
         }
         return
     }
     let kick = -swing * 4.0
+    let hand = (x + 11.0 + kick, top - 23.0)
     if age == 0 {
         let a = swing * 9.0
+        let end = (hand.0 + std.f32.cos(a) * 13.0, hand.1 - 12.0 + std.f32.sin(a) * 9.0)
+        arm(mut p, x + 1.0, top - 27.0, hand.0 - 2.0, hand.1 - 6.0, sleeve, skin)
+        p.ink(0x8A5A30, 1.0)
+        p.line(hand.0 - 2.0, hand.1 - 6.0, end.0, end.1, 1.8)
+        p.line(hand.0, hand.1 - 6.0, end.0 + 2.0, end.1 + 1.0, 1.4)
         p.ink(0x5A3D22, 1.0)
-        p.line(hand.0, hand.1 - 4.0, hand.0 + std.f32.cos(a) * 12.0, hand.1 - 12.0 + std.f32.sin(a) * 9.0, 2.0)
-        p.ink(0x8E8A84, 1.0)
-        p.dot(hand.0 + std.f32.cos(a) * 12.0, hand.1 - 12.0 + std.f32.sin(a) * 9.0, 3.5)
+        p.dot(end.0, end.1, 4.6)
+        p.ink(0xA9A49C, 1.0)
+        p.dot(end.0, end.1 - 0.6, 3.5)
     } else if age == 1 {
-        p.ink(0x7A4A22, 1.0)
-        bar(mut p, x, f, top, 9.0, -39.0, 15.0, -30.0, 2.8)
-        bar(mut p, x, f, top, 15.0, -30.0, 15.0, -20.0, 2.8)
-        bar(mut p, x, f, top, 15.0, -20.0, 9.0, -11.0, 2.8)
-        p.ink(0xFFFFFF, 0.9)
-        bar(mut p, x, f, top, 9.0, -39.0, 9.0 - swing * 8.0, -25.0, 1.0)
-        bar(mut p, x, f, top, 9.0 - swing * 8.0, -25.0, 9.0, -11.0, 1.0)
+        let pull = if swing > 0.0 { swing * 9.0 } else { 3.0 }
+        p.ink(0x8A5226, 1.0)
+        for q in [(9.0f32, -41.0f32, 14.6f32, -34.0f32, 2.4f32), (14.6, -34.0, 16.4, -25.0, 3.4), (16.4, -25.0, 14.6, -16.0, 3.4), (14.6, -16.0, 9.0, -9.0, 2.4)] { p.line(x + q.0, top + q.1, x + q.2, top + q.3, q.4) }
+        p.ink(0xF6C52E, 1.0)
+        p.line(x + 16.4, top - 28.0, x + 16.4, top - 22.0, 3.8)
+        if p.edge == 0.0 { p.ink(0xFFFFFF, 1.0); p.line(x + 9.0, top - 41.0, x + 9.0 - pull, top - 25.0, 0.9); p.line(x + 9.0 - pull, top - 25.0, x + 9.0, top - 9.0, 0.9) }
+        p.ink(0x6B4424, 1.0)
+        p.line(x + 9.0 - pull, top - 25.0, x + 23.0 - pull, top - 25.0, 1.6)
+        p.ink(0xD3DBE4, 1.0)
+        p.tri(x + 22.0 - pull, top - 27.4, x + 27.0 - pull, top - 25.0, x + 22.0 - pull, top - 22.6)
+        arm(mut p, x, top - 28.0, x + 9.0 - pull, top - 25.0, sleeve, skin)
+    } else if age == 2 {
+        p.ink(0x7A4A26, 1.0)
+        p.shape(5)
+        p.point(x - 6.0 + kick, top - 26.0); p.point(x - 7.0 + kick, top - 19.0); p.point(x + 3.0 + kick, top - 23.0); p.point(x + 21.0 + kick, top - 24.4); p.point(x + 21.0 + kick, top - 27.4)
+        p.ink(0xAEB6C0, 1.0)
+        p.line(x + 6.0 + kick, top - 28.4, x + 29.0 + kick, top - 28.4, 2.4)
+        p.ink(0xE8EEF4, 1.0)
+        p.line(x + 29.0 + kick, top - 27.0, x + 38.0 + kick, top - 27.0, 1.8)
+        p.ink(0xF6C52E, 1.0)
+        for q in [10.0f32, 18.0] { p.rect(x + q + kick, top - 29.6, 1.8, 5.6) }
+        arm(mut p, x + 1.0, top - 27.0, hand.0 + 3.0, hand.1 - 1.0, sleeve, skin)
+        if swing > 0.7 { blast(mut p, x + 32.0, top - 28.4, 6.0) }
+    } else if age == 3 {
+        p.ink(0x23271C, 1.0)
+        p.shape(4)
+        p.point(x - 7.0 + kick, top - 28.0); p.point(x - 7.0 + kick, top - 21.0); p.point(x + 2.0 + kick, top - 24.0); p.point(x + 2.0 + kick, top - 28.0)
+        p.pill(x + kick, top - 29.0, 16.0, 5.6, 1.6)
+        p.line(x + 15.0 + kick, top - 26.6, x + 27.0 + kick, top - 26.6, 2.4)
+        p.line(x + 9.0 + kick, top - 24.0, x + 12.0 + kick, top - 16.0, 4.0)
+        p.pill(x + 4.0 + kick, top - 33.0, 8.0, 3.0, 1.2)
+        if p.edge == 0.0 { p.ink(0x6B7058, 1.0); p.line(x + 2.0 + kick, top - 27.6, x + 14.0 + kick, top - 27.6, 1.2); p.ink(0xFF4A3A, 1.0); p.dot(x + 12.0 + kick, top - 31.6, 1.1) }
+        arm(mut p, x + 1.0, top - 27.0, hand.0 + 5.0, hand.1, sleeve, 0x231E18)
+        if swing > 0.6 { blast(mut p, x + 28.0, top - 26.6, 5.0) }
     } else {
-        p.ink([0u32, 0, 0x6B4424, 0x23271C, 0xDDE4F2][age], 1.0)
-        bar(mut p, x, f, top, -3.0 + kick, -23.0, 10.0 + kick, -25.0, 5.0)
-        p.ink([0u32, 0, 0x9AA0A8, 0x2E3326, if m.team == 0 { 0x38E8FF } else { 0xFF3B6B }][age], 1.0)
-        bar(mut p, x, f, top, 9.0 + kick, -25.5, if age == 2 { 28.0 } else { 22.0 } + kick, -26.0, 2.8)
-        if swing > 0.7 && age < 4 { p.ink(0xFFD25A, 1.0); p.dot(x + f * 28.0, top - 26.0, 5.0); p.ink(0xFFFFFF, 1.0); p.dot(x + f * 27.0, top - 26.0, 2.5) }
+        p.ink(0xE4EBF6, 1.0)
+        p.shape(6)
+        p.point(x - 6.0 + kick, top - 28.0); p.point(x - 4.0 + kick, top - 20.0); p.point(x + 4.0 + kick, top - 22.0); p.point(x + 20.0 + kick, top - 23.0); p.point(x + 22.0 + kick, top - 28.0); p.point(x + 4.0 + kick, top - 31.0)
+        p.ink(0x3A4259, 1.0)
+        p.line(x + 20.0 + kick, top - 25.6, x + 28.0 + kick, top - 25.6, 4.6)
+        p.ink(neon(m.team), 1.0)
+        p.line(x + 3.0 + kick, top - 26.4, x + 17.0 + kick, top - 26.4, 2.2)
+        p.dot(x + 29.0 + kick, top - 25.6, 1.8 + swing * 3.6)
+        if p.edge == 0.0 { p.ink(neon(m.team), 0.25 + swing * 0.3); p.dot(x + 29.0 + kick, top - 25.6, 5.0 + swing * 8.0) }
+        arm(mut p, x + 1.0, top - 27.0, hand.0 + 1.0, hand.1 + 1.0, sleeve, skin)
     }
-    p.ink(skin, 1.0)
-    p.line(x + f * 2.0, top - 26.0, hand.0 + f * (kick + 1.0), hand.1, 4.5)
 }
 
-fn wheel(mut p: night.pen.Pen, x: f32, y: f32, r: f32, a: f32, c: u32) {
-    p.ink(c, 1.0)
-    p.ring(x, y, r - 1.5, 3.0)
-    for i in 0..3 { let t = a + i.to_f32() * 1.047; p.line(x - std.f32.cos(t) * r * 0.8, y - std.f32.sin(t) * r * 0.8, x + std.f32.cos(t) * r * 0.8, y + std.f32.sin(t) * r * 0.8, 1.8) }
+fn wheel(mut p: night.pen.Pen, x: f32, y: f32, r: f32, a: f32) {
+    if p.edge > 0.0 { p.ink(0, 1.0); p.dot(x, y, r); return }
+    p.ink(0x8A5A30, 1.0)
+    for i in 0..5 { let t = a + i.to_f32() * 0.628; p.line(x - std.f32.cos(t) * r * 0.85, y - std.f32.sin(t) * r * 0.85, x + std.f32.cos(t) * r * 0.85, y + std.f32.sin(t) * r * 0.85, 2.0) }
+    p.ink(0x6B4424, 1.0)
+    p.ring(x, y, r - 3.0, 3.4)
+    p.ink(0x3A3D45, 1.0)
+    p.ring(x, y, r - 0.8, 1.9)
+    p.dot(x, y, 3.6)
+    p.ink(0xF6C52E, 1.0)
+    p.dot(x, y, 1.6)
+}
+
+/// Four legs with knees and hooves or claws.
+fn paws(mut p: night.pen.Pen, x: f32, y: f32, trot: f32, w: f32, c: u32, hoof: u32) {
+    for k in [(-18.0f32, -1.0f32, 1.0f32), (12.0, 1.0, 1.0), (-11.0, 1.0, 0.0), (19.0, -1.0, 0.0)] {
+        let foot = x + k.0 + trot * k.1 * 8.0
+        let up = night.pen.high(trot * k.1, 0.0) * 3.0
+        for back in [0.0f32, 1.0] {
+            if back == 1.0 && (k.2 == 0.0 || p.edge > 0.0) { continue }
+            p.ink(if back == 0.0 { c } else { 0x000000 }, if back == 0.0 { 1.0 } else { 0.3 })
+            p.line(x + k.0, y - 19.0, (x + k.0 + foot) * 0.5 - 2.0, y - 10.0 - up, w * 1.25)
+            p.line((x + k.0 + foot) * 0.5 - 2.0, y - 10.0 - up, foot, y - 3.0 - up, w * 0.9)
+        }
+        p.ink(hoof, 1.0)
+        p.pill(foot - w * 0.6, y - 4.0 - up, w * 1.4 + 2.0, 4.6, 1.6)
+    }
 }
 
 /// The big one of each age.
 fn giant(mut p: night.pen.Pen, m: Body, x: f32, y: f32, swing: f32) {
-    let f = ahead(m.team)
-    let sore = m.sore > 0.0
     let c = flag(m.team)
+    let dark = shade(m.team)
     let kick = -swing * 7.0
     let rider = Body { kind: 0, sore: 0.0, moving: 0.0, ..m }
     let trot = std.f32.sin(m.walk) * m.moving
-    if m.age <= 1 {
-        let hide: u32 = if sore { 0xFFFFFF } else if m.age == 0 { 0x5F9A48 } else { 0x7A4A2A }
-        p.ink(hide, 1.0)
-        for k in [(-15.0f32, 1.0f32), (-8.0, -1.0), (11.0, 1.0), (17.0, -1.0)] { p.line(x + k.0, y - 17.0, x + k.0 + trot * k.1 * 7.0, y - 2.0, if m.age == 0 { 8.0 } else { 4.5 }) }
-        let nod = swing * 9.0
-        if m.age == 0 {
-            p.shape(6)
-            p.point(x - f * 14.0, y - 34.0); p.point(x - f * 44.0, y - 24.0 + trot * 4.0); p.point(x - f * 16.0, y - 14.0); p.point(x + f * 18.0, y - 14.0); p.point(x + f * 24.0, y - 28.0); p.point(x + f * 8.0, y - 36.0)
-            p.dot(x, y - 26.0, 13.0)
-            p.ink(0x4A7C38, 1.0)
-            p.dot(x + f * 21.0, y - 32.0 + nod * 0.4, 13.0)
-            p.ink(hide, 1.0)
-            box(mut p, x, f, 19.0, y - 38.0 + nod, 22.0, 15.0, 6.0)
-            p.ink(0xFFF4DC, 1.0)
-            bar(mut p, x, f, y + nod, 30.0, -37.0, 41.0, -49.0, 3.5)
-            bar(mut p, x, f, y + nod, 38.0, -34.0, 47.0, -40.0, 3.5)
-            p.ink(0x1B1210, 1.0)
-            p.dot(x + f * 30.0, y - 32.0 + nod, 1.8)
-        } else {
-            p.pill(x - 22.0, y - 31.0, 44.0, 17.0, 8.0)
-            bar(mut p, x, f, y, 17.0, -25.0, 26.0, -42.0 + nod * 0.4, 9.0)
-            box(mut p, x, f, 21.0, y - 49.0 + nod * 0.4, 17.0, 9.0, 4.0)
-            p.ink(0x2A1810, 1.0)
-            bar(mut p, x, f, y, -21.0, -27.0, -30.0, -12.0 + trot * 3.0, 4.0)
-            bar(mut p, x, f, y, 15.0, -36.0, 22.0, -49.0, 4.0)
-            p.ink(c, 1.0)
-            box(mut p, x, f, -13.0, y - 32.0, 26.0, 15.0, 2.0)
+    let nod = swing * 8.0 + std.f32.abs(trot) * 1.4
+    if m.age == 0 {
+        // A dinosaur with three horns.
+        p.ink(0x5C8F45, 1.0)
+        p.shape(4)
+        p.point(x - 12.0, y - 36.0); p.point(x - 34.0, y - 28.0 + trot * 2.0); p.point(x - 56.0, y - 17.0 + trot * 5.0); p.point(x - 16.0, y - 16.0)
+        paws(mut p, x, y, trot, 9.0, 0x5C8F45, 0xD9CDAE)
+        p.ink(0x5C8F45, 1.0)
+        p.shape(8)
+        p.point(x - 24.0, y - 30.0); p.point(x - 14.0, y - 40.0); p.point(x + 4.0, y - 43.0); p.point(x + 20.0, y - 38.0); p.point(x + 27.0, y - 26.0); p.point(x + 18.0, y - 14.0); p.point(x - 6.0, y - 11.0); p.point(x - 22.0, y - 16.0)
+        if p.edge == 0.0 {
+            p.ink(0xC9C08A, 1.0)
+            p.shape(5); p.point(x - 20.0, y - 17.0); p.point(x + 20.0, y - 17.0); p.point(x + 15.0, y - 12.0); p.point(x - 4.0, y - 10.0); p.point(x - 15.0, y - 13.0)
+            p.ink(0x3F6B30, 1.0)
+            for q in [(-18.0f32, -35.0f32, 6.0f32), (-9.0, -40.0, 8.0), (1.0, -42.0, 9.0), (11.0, -40.0, 8.0), (-28.0, -29.0, 4.0), (-38.0, -24.0, 3.0)] { p.tri(x + q.0 - 3.0, y + q.1, x + q.0 + 3.0, y + q.1, x + q.0 + 1.0, y + q.1 + q.2) }
+            p.ink(0x7DB660, 1.0)
+            for q in [(-14.0f32, -25.0f32), (-6.0, -29.0), (3.0, -24.0), (12.0, -30.0), (-3.0, -20.0), (17.0, -22.0), (-18.0, -21.0)] { p.dot(x + q.0, y + q.1, 1.9) }
         }
-        // The rider sits; his legs are hidden by the animal.
-        let up = y - if m.age == 0 { 24.0 } else { 17.0 }
-        p.ink(COAT[m.age.to_u64()], 1.0)
-        man(mut p, rider, x - f * 5.0, up, if m.age == 0 { swing } else { 0.0 })
-        p.ink(if m.age == 0 { hide } else { c }, 1.0)
-        p.pill(x - f * 5.0 - 9.0, up - 13.0, 18.0, 13.0, 4.0)
-        if m.age == 1 { p.ink(0x8A5A30, 1.0); bar(mut p, x, f, y, -12.0 + swing * 12.0, -36.0, 42.0 + swing * 12.0, -34.0, 3.0); p.ink(0xDCE3EA, 1.0); bar(mut p, x, f, y, 40.0 + swing * 12.0, -34.0, 49.0 + swing * 12.0, -34.0, 2.0) }
+        let hx = x + 26.0
+        let hy = y - 32.0 + nod * 0.6
+        p.ink(0xC4583A, 1.0)
+        p.shape(8)
+        p.point(hx - 2.0, hy + 13.0); p.point(hx - 13.0, hy + 9.0); p.point(hx - 18.0, hy - 3.0); p.point(hx - 15.0, hy - 16.0); p.point(hx - 4.0, hy - 21.0); p.point(hx + 6.0, hy - 15.0); p.point(hx + 9.0, hy - 4.0); p.point(hx + 5.0, hy + 8.0)
+        p.ink(0xFFF4DC, 1.0)
+        for q in [(-17.0f32, -10.0f32, -22.0f32, -14.0f32), (-10.0, -18.0, -13.0, -25.0), (1.0, -18.0, 3.0, -26.0), (-17.0, 3.0, -23.0, 4.0)] { p.line(hx + q.0, hy + q.1, hx + q.2, hy + q.3, 3.0) }
+        if p.edge == 0.0 { p.ink(0xF0A060, 1.0); for q in [(-11.0f32, -9.0f32), (-4.0, -14.0), (-12.0, 1.0)] { p.dot(hx + q.0, hy + q.1, 2.8) } }
+        p.ink(0x6BA052, 1.0)
+        p.shape(7)
+        p.point(hx - 4.0, hy - 8.0); p.point(hx + 6.0, hy - 11.0); p.point(hx + 17.0, hy - 5.0); p.point(hx + 24.0, hy + 3.0); p.point(hx + 20.0, hy + 10.0); p.point(hx + 6.0, hy + 12.0); p.point(hx - 5.0, hy + 7.0)
+        p.ink(0xD9CDAE, 1.0)
+        p.tri(hx + 17.0, hy - 3.0, hx + 27.0, hy + 8.0, hx + 17.0, hy + 9.0)
+        p.ink(0xFFF4DC, 1.0)
+        p.tri(hx + 1.0, hy - 9.0, hx + 8.0, hy - 9.0, hx + 20.0, hy - 27.0)
+        p.tri(hx + 5.0, hy - 8.0, hx + 11.0, hy - 6.0, hx + 27.0, hy - 19.0)
+        p.tri(hx + 14.0, hy - 5.0, hx + 20.0, hy - 1.0, hx + 23.0, hy - 11.0)
+        if p.edge == 0.0 { p.ink(0xFFE24A, 1.0); p.dot(hx + 7.0, hy - 2.0, 2.6); p.ink(0x1B1210, 1.0); p.dot(hx + 7.8, hy - 2.0, 1.3); p.line(hx + 4.0, hy - 5.4, hx + 10.0, hy - 4.0, 1.6); p.line(hx + 10.0, hy + 7.4, hx + 19.0, hy + 6.0, 1.3); p.dot(hx + 18.0, hy + 1.4, 1.1) }
+        man(mut p, rider, x - 5.0, y - 27.0, swing)
+        p.ink(c, 1.0)
+        p.shape(4)
+        p.point(x - 16.0, y - 43.0); p.point(x + 7.0, y - 43.0); p.point(x + 9.0, y - 25.0); p.point(x - 18.0, y - 25.0)
+        if p.edge == 0.0 { p.ink(0xF6E6B8, 1.0); for q in 0..5 { p.tri(x - 16.0 + q.to_f32() * 5.0, y - 30.0, x - 11.0 + q.to_f32() * 5.0, y - 30.0, x - 13.5 + q.to_f32() * 5.0, y - 26.0) }; p.ink(dark, 1.0); p.line(x - 15.0, y - 34.0, x + 7.0, y - 34.0, 1.6) }
+        p.ink(0xD99C6C, 1.0)
+        p.line(x - 2.0, y - 42.0, x + 2.0, y - 27.0, 5.0)
+        p.pill(x, y - 29.0, 8.0, 4.4, 2.0)
+        return
+    }
+    if m.age == 1 {
+        // A knight in full plate.
+        p.ink(0x2A1810, 1.0)
+        p.shape(4)
+        p.point(x - 20.0, y - 32.0); p.point(x - 27.0, y - 30.0); p.point(x - 36.0, y - 12.0 + trot * 3.0); p.point(x - 25.0, y - 18.0)
+        paws(mut p, x, y, trot, 5.0, 0x7A4A2A, 0x231815)
+        p.ink(0x7A4A2A, 1.0)
+        p.pill(x - 23.0, y - 34.0, 47.0, 19.0, 9.0)
+        let hx = x + 28.0
+        let hy = y - 47.0 + nod * 0.5
+        p.shape(5)
+        p.point(x + 12.0, y - 33.0); p.point(hx - 6.0, hy - 5.0); p.point(hx + 4.0, hy + 3.0); p.point(x + 25.0, y - 24.0); p.point(x + 16.0, y - 20.0)
+        p.shape(6)
+        p.point(hx - 6.0, hy - 6.0); p.point(hx + 1.0, hy - 7.0); p.point(hx + 16.0, hy + 4.0); p.point(hx + 14.0, hy + 10.0); p.point(hx + 6.0, hy + 9.0); p.point(hx - 5.0, hy + 4.0)
+        p.tri(hx - 5.0, hy - 5.0, hx, hy - 6.0, hx - 4.0, hy - 14.0)
+        p.ink(0x2A1810, 1.0)
+        p.shape(5)
+        p.point(hx - 6.0, hy - 9.0); p.point(hx - 4.0, hy - 2.0); p.point(x + 17.0, y - 31.0); p.point(x + 9.0, y - 33.0); p.point(x + 12.0, y - 43.0)
+        p.ink(0xB9C1CC, 1.0)
+        p.shape(5)
+        p.point(hx - 3.0, hy - 6.6); p.point(hx + 2.0, hy - 7.6); p.point(hx + 14.0, hy + 2.0); p.point(hx + 9.0, hy + 4.6); p.point(hx - 1.0, hy)
+        if p.edge == 0.0 { p.ink(0x1B1210, 1.0); p.dot(hx + 2.0, hy - 2.0, 1.6); p.dot(hx + 13.0, hy + 5.6, 1.1); p.ink(0xF6C52E, 1.0); p.dot(hx + 5.0, hy - 4.0, 1.4) }
+        // The cloth over the horse.
+        p.ink(c, 1.0)
+        p.shape(9)
+        p.point(x - 25.0, y - 34.0); p.point(x + 20.0, y - 35.0); p.point(x + 26.0, y - 24.0); p.point(x + 23.0, y - 10.0); p.point(x + 14.0, y - 14.0); p.point(x + 4.0, y - 9.0); p.point(x - 7.0, y - 14.0); p.point(x - 17.0, y - 9.0); p.point(x - 27.0, y - 14.0)
+        if p.edge == 0.0 { p.ink(0xF6C52E, 1.0); for q in [(-24.0f32, -17.0f32, -17.0f32, -12.0f32), (-17.0, -12.0, -7.0, -17.0), (-7.0, -17.0, 4.0, -12.0), (4.0, -12.0, 14.0, -17.0), (14.0, -17.0, 23.0, -13.0)] { p.line(x + q.0, y + q.1, x + q.2, y + q.3, 1.8) }; p.ink(dark, 1.0); p.dot(x - 14.0, y - 24.0, 5.0); p.dot(x + 13.0, y - 24.0, 5.0); p.ink(0xF6C52E, 1.0); for q in [-14.0f32, 13.0] { p.line(x + q, y - 28.0, x + q, y - 20.0, 1.6); p.line(x + q - 3.0, y - 25.0, x + q + 3.0, y - 25.0, 1.6) } }
+        man(mut p, Body { kind: 1, age: 1, ..rider }, x - 5.0, y - 20.0, 0.0)
+        // Plate armour covers the archer's clothes.
+        p.ink(0xC4CBD4, 1.0)
+        p.pill(x - 14.0, y - 53.0, 18.0, 22.0, 5.0)
+        p.dot(x - 4.6, y - 60.0, 9.6)
+        p.line(x - 5.0, y - 34.0, x + 3.0, y - 24.0, 6.4)
+        p.line(x + 3.0, y - 24.0, x + 1.0, y - 14.0, 5.0)
+        p.pill(x - 1.0, y - 15.0, 9.0, 4.0, 1.6)
+        if p.edge == 0.0 { p.ink(0x1B1210, 1.0); p.line(x - 1.0, y - 61.0, x + 4.0, y - 61.0, 2.0); p.ink(0x6E7783, 1.0); for q in 0..3 { p.line(x + 0.5 + q.to_f32() * 1.6, y - 57.0, x + 0.5 + q.to_f32() * 1.6, y - 54.4, 0.9) }; p.line(x - 13.0, y - 42.0, x + 3.0, y - 42.0, 1.2); p.ink(0xFFFFFF, 0.6); p.line(x - 9.0, y - 50.0, x - 9.0, y - 44.0, 2.0); p.line(x - 9.0, y - 64.0, x - 6.0, y - 67.0, 2.0) }
+        p.ink(c, 1.0)
+        p.shape(5)
+        p.point(x - 3.0, y - 69.0); p.point(x - 7.0, y - 77.0); p.point(x - 17.0, y - 74.0); p.point(x - 23.0, y - 63.0 + trot * 2.0); p.point(x - 11.0, y - 67.0)
+        let go = swing * 12.0
+        p.ink(0xEDE4D0, 1.0)
+        p.line(x - 16.0 + go, y - 42.0, x + 46.0 + go, y - 38.0, 4.0)
+        if p.edge == 0.0 { p.ink(c, 1.0); for q in 0..5 { p.line(x - 10.0 + go + q.to_f32() * 12.0, y - 43.4 + q.to_f32() * 0.8, x - 6.0 + go + q.to_f32() * 12.0, y - 39.0 + q.to_f32() * 0.8, 2.4) } }
+        p.ink(0xD3DBE4, 1.0)
+        p.tri(x + 45.0 + go, y - 41.0, x + 58.0 + go, y - 37.4, x + 45.0 + go, y - 35.0)
+        p.ink(0xF6C52E, 1.0)
+        p.tri(x + 4.0 + go, y - 48.0, x + 4.0 + go, y - 33.0, x + 13.0 + go, y - 40.0)
+        p.ink(0xC4CBD4, 1.0)
+        p.dot(x - 2.0, y - 48.0, 5.4)
+        p.line(x - 2.0, y - 47.0, x + 2.0 + go, y - 41.0, 5.4)
         return
     }
     if m.age == 2 {
-        man(mut p, Body { kind: 1, moving: m.moving, ..rider }, x - f * 23.0, y, 0.0)
+        man(mut p, Body { kind: 1, moving: m.moving, ..rider }, x - 27.0, y, 0.0)
         p.ink(0x6B4424, 1.0)
-        bar(mut p, x, f, y, -20.0, -7.0, 8.0, -17.0, 6.0)
-        p.ink(if sore { 0xFFFFFF } else { 0x33363D }, 1.0)
-        bar(mut p, x, f, y, -8.0 + kick, -21.0, 28.0 + kick, -29.0, 13.0)
-        p.ink(c, 1.0)
-        bar(mut p, x, f, y, 8.0 + kick, -24.0, 10.0 + kick, -25.0, 14.0)
-        wheel(mut p, x + f * 3.0, y - 12.0, 12.5, m.walk * f * 0.4, 0x8A5A30)
-        if swing > 0.6 { p.ink(0xFFD25A, 1.0); p.dot(x + f * 38.0, y - 32.0, 11.0); p.ink(0xFFFFFF, 1.0); p.dot(x + f * 36.0, y - 32.0, 6.0) }
+        p.line(x - 26.0, y - 5.0, x + 6.0, y - 19.0, 7.0)
+        p.line(x - 26.0, y - 5.0, x - 32.0, y - 9.0, 4.0)
+        p.ink(0x3A3D45, 1.0)
+        for q in [(-18.0f32, -8.6f32), (-6.0, -13.8)] { p.line(x + q.0 - 1.4, y + q.1 - 3.6, x + q.0 + 1.4, y + q.1 + 3.6, 2.2) }
+        // The bronze barrel.
+        p.ink(0xB9803A, 1.0)
+        p.shape(6)
+        p.point(x - 13.0 + kick, y - 27.0); p.point(x - 11.0 + kick, y - 13.0); p.point(x + 32.0 + kick, y - 25.0); p.point(x + 35.0 + kick, y - 27.0); p.point(x + 32.0 + kick, y - 38.0); p.point(x + 28.0 + kick, y - 37.0)
+        p.dot(x - 14.0 + kick, y - 19.6, 4.6)
+        p.line(x + 31.0 + kick, y - 39.0, x + 34.6 + kick, y - 24.0, 5.0)
+        if p.edge == 0.0 { p.ink(0x7E5220, 1.0); for q in [(-3.0f32, -29.4f32, -0.4f32, -16.6f32), (9.0, -32.6, 11.6, -20.2), (21.0, -35.6, 23.4, -23.6)] { p.line(x + q.0 + kick, y + q.1, x + q.2 + kick, y + q.3, 2.4) }; p.ink(0xFFE3A0, 0.9); p.line(x - 8.0 + kick, y - 25.6, x + 27.0 + kick, y - 34.6, 2.4); p.ink(0x17100C, 1.0); p.line(x + 34.0 + kick, y - 35.4, x + 35.8 + kick, y - 27.6, 3.6); p.ink(c, 1.0); p.dot(x + 5.0 + kick, y - 25.4, 4.2); p.ink(0xF6C52E, 1.0); p.dot(x + 5.0 + kick, y - 25.4, 1.8) }
+        wheel(mut p, x + 3.0, y - 14.0, 14.0, m.walk * 0.4)
+        p.ink(0x2A2C33, 1.0)
+        for q in [(-13.0f32, -3.6f32), (-6.0, -3.6), (-9.5, -9.4)] { p.dot(x + q.0 - 30.0, y + q.1, 3.6) }
+        if swing > 0.6 { blast(mut p, x + 40.0, y - 33.0, 12.0) }
         return
     }
     if m.age == 3 {
+        // Side skirts, turret, reactive plates.
         p.ink(0x23271C, 1.0)
-        p.pill(x - 30.0, y - 15.0, 60.0, 15.0, 7.5)
-        p.ink(0x5B6156, 1.0)
-        for i in 0..5 { p.dot(x - 22.0 + i.to_f32() * 11.0, y - 7.0, 4.5) }
-        p.ink(if sore { 0xFFFFFF } else { 0x5F6E3C }, 1.0)
-        p.shape(4)
-        p.point(x - 29.0, y - 14.0); p.point(x - 23.0, y - 26.0); p.point(x + 23.0, y - 26.0); p.point(x + 29.0, y - 14.0)
-        p.pill(x - 16.0, y - 39.0, 31.0, 15.0, 6.0)
-        p.ink(0x3E4A28, 1.0)
-        bar(mut p, x, f, y, 14.0 + kick, -32.0, 43.0 + kick, -34.0, 5.5)
-        p.ink(c, 1.0)
-        p.rect(x - 9.0, y - 35.0, 15.0, 7.0)
-        if swing > 0.6 { p.ink(0xFFD25A, 1.0); p.dot(x + f * 50.0, y - 34.0, 11.0); p.ink(0xFFFFFF, 1.0); p.dot(x + f * 48.0, y - 34.0, 6.0) }
+        p.pill(x - 38.0, y - 17.0, 76.0, 17.0, 8.5)
+        if p.edge == 0.0 {
+            p.ink(0x4C5342, 1.0)
+            for i in 0..18 { let u = (i.to_f32() * 4.2 + m.walk * 3.0) % 75.6; p.line(x - 37.0 + u, y - 16.6, x - 37.0 + u, y - 14.6, 2.0); p.line(x + 37.0 - u, y - 2.4, x + 37.0 - u, y - 0.6, 2.0) }
+            for i in 0..6 { let u = x - 28.0 + i.to_f32() * 11.2; p.ink(0x5B6156, 1.0); p.dot(u, y - 7.6, 5.4); p.ink(0x2E3326, 1.0); p.dot(u, y - 7.6, 3.0); p.ink(0x8A9080, 1.0); p.dot(u + std.f32.cos(m.walk) * 1.7, y - 7.6 + std.f32.sin(m.walk) * 1.7, 1.0) }
+        }
+        p.ink(0x66743F, 1.0)
+        p.shape(6)
+        p.point(x - 38.0, y - 15.0); p.point(x - 36.0, y - 25.0); p.point(x - 28.0, y - 29.0); p.point(x + 24.0, y - 29.0); p.point(x + 40.0, y - 19.0); p.point(x + 38.0, y - 13.0)
+        p.shape(6)
+        p.point(x - 22.0, y - 28.0); p.point(x - 24.0, y - 38.0); p.point(x - 15.0, y - 45.0); p.point(x + 10.0, y - 45.0); p.point(x + 21.0, y - 36.0); p.point(x + 18.0, y - 28.0)
+        if p.edge == 0.0 {
+            p.ink(0x47532B, 1.0)
+            for q in [(-28.0f32, -22.0f32, 13.0f32, 6.0f32), (-4.0, -25.0, 16.0, 6.0), (20.0, -20.0, 11.0, 5.0), (-14.0, -42.0, 13.0, 6.0), (5.0, -36.0, 11.0, 5.0)] { p.pill(x + q.0, y + q.1, q.2, q.3, 2.8) }
+            p.ink(0x38421F, 1.0)
+            p.line(x - 21.0, y - 28.6, x + 18.0, y - 28.6, 1.8)
+            for q in 0..5 { p.line(x - 26.0 + q.to_f32() * 12.0, y - 19.0, x - 26.0 + q.to_f32() * 12.0, y - 14.0, 1.1) }
+            p.ink(0xA8B47C, 1.0)
+            p.line(x - 27.0, y - 27.6, x + 23.0, y - 27.6, 1.0)
+            p.line(x - 14.0, y - 44.0, x + 9.0, y - 44.0, 1.0)
+            for q in 0..7 { p.dot(x - 32.0 + q.to_f32() * 10.0, y - 23.4, 0.8) }
+        }
+        p.ink(0x39452A, 1.0)
+        p.pill(x - 34.0, y - 37.0, 11.0, 9.0, 1.6)
+        p.pill(x - 10.0, y - 50.0, 15.0, 6.0, 2.0)
+        p.line(x + 4.0, y - 50.0, x + 15.0, y - 51.0, 2.4)
+        p.line(x - 19.0, y - 44.0, x - 25.0, y - 66.0, 1.2)
+        p.ink(0x55633A, 1.0)
+        p.pill(x + 15.0 + kick * 0.4, y - 42.0, 10.0, 12.0, 3.0)
+        p.line(x + 22.0 + kick, y - 36.0, x + 54.0 + kick, y - 37.6, 5.4)
+        p.ink(0x39452A, 1.0)
+        p.line(x + 50.0 + kick, y - 37.4, x + 57.0 + kick, y - 37.8, 7.6)
+        p.line(x + 36.0 + kick, y - 36.8, x + 40.0 + kick, y - 37.0, 7.0)
+        if p.edge == 0.0 { p.ink(0xFFFFFF, 1.0); p.dot(x - 3.0, y - 35.6, 5.4); p.ink(c, 1.0); p.dot(x - 3.0, y - 35.6, 4.2); p.ink(0xFFFFFF, 1.0); p.shape(5); p.point(x - 3.0, y - 39.2); p.point(x - 1.4, y - 35.0); p.point(x - 0.4, y - 33.0); p.point(x - 5.6, y - 33.0); p.point(x - 4.6, y - 35.0); p.ink(0xFFF3B0, 1.0); p.dot(x + 33.0, y - 20.6, 2.2) }
+        if swing > 0.6 { blast(mut p, x + 60.0, y - 38.0, 13.0) }
         return
     }
-    let glow: u32 = if m.team == 0 { 0x38E8FF } else { 0xFF3B6B }
+    // The walking machine of the last age.
+    let glow = neon(m.team)
     let sink = std.f32.abs(trot) * 2.0
-    for side in [1.0f32, -1.0] {
+    let b = y + sink
+    for side in [-1.0f32, 1.0] {
         let s = trot * side * 10.0
-        p.ink(0x6B7690, 1.0)
-        p.line(x + side * 7.0, y - 34.0 + sink, x + side * 9.0 - f * 5.0 + s * 0.5, y - 19.0, 7.0)
-        p.line(x + side * 9.0 - f * 5.0 + s * 0.5, y - 19.0, x + side * 9.0 + s, y - 4.0, 6.0)
+        let hip = (x + side * 8.0 - 2.0, b - 36.0)
+        let knee = (x + side * 9.0 - 9.0 + s * 0.4, y - 23.0)
+        let foot = (x + side * 10.0 + s, y - 5.0 - night.pen.high(std.f32.cos(m.walk) * side, 0.0) * 4.0 * m.moving)
+        p.ink(0x55617F, 1.0)
+        p.line(hip.0, hip.1, knee.0, knee.1, 9.0)
+        p.ink(0x7E8CAC, 1.0)
+        p.line(knee.0, knee.1, foot.0, foot.1 - 3.0, 7.4)
+        p.ink(0xC9D3E4, 1.0)
+        p.line(knee.0 + 2.0, knee.1 + 1.0, foot.0 + 1.0, foot.1 - 6.0, 4.6)
+        p.dot(knee.0, knee.1, 5.4)
         p.ink(0x3A4259, 1.0)
-        p.pill(x + side * 9.0 + s - 8.0, y - 6.0, 16.0, 6.0, 2.5)
+        p.shape(5)
+        p.point(foot.0 - 9.0, foot.1 + 5.0); p.point(foot.0 - 6.0, foot.1 - 3.0); p.point(foot.0 + 5.0, foot.1 - 3.0); p.point(foot.0 + 13.0, foot.1 + 1.0); p.point(foot.0 + 13.0, foot.1 + 5.0)
+        if p.edge == 0.0 { p.ink(glow, 1.0); p.dot(knee.0, knee.1, 2.2); if side < 0.0 { p.ink(0x000000, 0.3); p.line(hip.0, hip.1, knee.0, knee.1, 9.0); p.line(knee.0, knee.1, foot.0, foot.1, 7.0) } }
     }
-    p.ink(if sore { 0xFFFFFF } else { 0xC9D3E4 }, 1.0)
-    p.pill(x - 18.0, y - 67.0 + sink, 36.0, 34.0, 8.0)
-    p.ink(0x8D98B0, 1.0)
-    p.pill(x - 18.0, y - 45.0 + sink, 36.0, 12.0, 6.0)
-    p.ink(glow, 1.0)
-    box(mut p, x, f, 1.0, y - 61.0 + sink, 18.0, 7.0, 3.0)
-    p.dot(x - f * 6.0, y - 50.0 + sink, 4.0)
+    // Rockets on the back.
+    p.ink(0x55617F, 1.0)
+    p.pill(x - 31.0, b - 81.0, 20.0, 20.0, 3.0)
+    if p.edge == 0.0 { for r in 0..2 { for q in 0..2 { p.ink(0x1A1E33, 1.0); p.dot(x - 25.6 + q.to_f32() * 9.0, b - 75.6 + r.to_f32() * 9.0, 3.6); p.ink(c, 1.0); p.dot(x - 25.6 + q.to_f32() * 9.0, b - 75.6 + r.to_f32() * 9.0, 2.2) } } }
     p.ink(0x3A4259, 1.0)
-    bar(mut p, x, f, y + sink, -2.0 + kick, -46.0, 32.0 + kick, -43.0, 9.0)
-    p.ink(glow, if swing > 0.0 { 1.0 } else { 0.7 })
-    p.dot(x + f * (36.0 + kick), y - 43.0 + sink, 3.5 + swing * 6.0)
+    p.pill(x - 13.0, b - 44.0, 26.0, 11.0, 4.0)
+    p.ink(0xD5DDEC, 1.0)
+    p.shape(8)
+    p.point(x - 20.0, b - 64.0); p.point(x - 12.0, b - 73.0); p.point(x + 10.0, b - 73.0); p.point(x + 22.0, b - 64.0); p.point(x + 24.0, b - 53.0); p.point(x + 13.0, b - 40.0); p.point(x - 11.0, b - 40.0); p.point(x - 20.0, b - 50.0)
+    if p.edge == 0.0 {
+        p.ink(0x8D9AB8, 1.0)
+        p.shape(4); p.point(x - 19.0, b - 51.0); p.point(x + 23.0, b - 51.0); p.point(x + 13.0, b - 41.0); p.point(x - 11.0, b - 41.0)
+        p.ink(0x5D6A8A, 1.0)
+        p.line(x - 6.0, b - 72.0, x - 8.0, b - 42.0, 1.1); p.line(x - 19.0, b - 57.0, x - 7.0, b - 57.0, 1.1)
+        for q in [(-16.0f32, -62.0f32), (-10.0, -69.0), (-16.0, -48.0), (8.0, -44.0)] { p.dot(x + q.0, b + q.1, 1.0) }
+        p.ink(c, 1.0)
+        p.shape(4); p.point(x - 5.0, b - 73.0); p.point(x + 1.0, b - 73.0); p.point(x - 1.0, b - 52.0); p.point(x - 7.0, b - 52.0)
+        for q in 0..4 { p.ink(0xF6C52E, 1.0); p.line(x - 14.0 + q.to_f32() * 6.0, b - 42.4, x - 11.0 + q.to_f32() * 6.0, b - 46.4, 2.0) }
+    }
+    p.ink(0x131728, 1.0)
+    p.shape(5)
+    p.point(x + 3.0, b - 68.0); p.point(x + 12.0, b - 69.0); p.point(x + 21.0, b - 62.0); p.point(x + 21.0, b - 56.0); p.point(x + 3.0, b - 57.0)
+    p.ink(glow, 1.0)
+    p.shape(4)
+    p.point(x + 6.0, b - 65.6); p.point(x + 12.0, b - 66.0); p.point(x + 19.0, b - 60.6); p.point(x + 6.0, b - 60.6)
+    if p.edge == 0.0 { p.ink(0xFFFFFF, 0.9); p.line(x + 8.0, b - 64.0, x + 12.0, b - 64.0, 1.6); p.ink(glow, 0.28); p.dot(x + 14.0, b - 62.0, 14.0) }
+    // The arm with the big gun.
+    p.ink(0x7E8CAC, 1.0)
+    p.dot(x - 3.0, b - 55.0, 8.4)
+    p.line(x - 3.0, b - 54.0, x + 5.0 + kick, b - 44.0, 7.0)
+    p.ink(0x3A4259, 1.0)
+    p.pill(x - 3.0 + kick, b - 51.0, 27.0, 14.0, 4.0)
+    p.line(x + 22.0 + kick, b - 47.0, x + 37.0 + kick, b - 47.0, 4.4)
+    p.line(x + 22.0 + kick, b - 41.0, x + 37.0 + kick, b - 41.0, 4.4)
+    p.ink(0xD5DDEC, 1.0)
+    p.pill(x - 1.0 + kick, b - 52.0, 18.0, 6.0, 2.0)
+    p.ink(glow, 1.0)
+    p.rect(x + 3.0 + kick, b - 43.6, 16.0, 2.6)
+    for q in [-47.0f32, -41.0] { p.dot(x + 38.0 + kick, b + q, 2.2 + swing * 3.4) }
+    if p.edge == 0.0 { p.ink(0xD5DDEC, 1.0); p.dot(x - 3.0, b - 55.0, 5.4); p.ink(c, 1.0); p.dot(x - 3.0, b - 55.0, 3.0); p.ink(glow, 0.2 + swing * 0.5); p.dot(x + 38.0 + kick, b - 44.0, 7.0 + swing * 13.0) }
 }
 
-fn hills(mut p: night.pen.Pen, from: f32, base: f32, tall: f32, age: u32, c: u32) {
-    p.ink(c, 1.0)
-    if age == 4 || (age == 3 && tall < 80.0) {
+/// A fighter with edge, texture and light, where he stands.
+fn figure(mut p: night.pen.Pen, m: Body, x: f32, y: f32, swing: f32) {
+    let big = m.kind == 2
+    let f = ahead(m.team)
+    for edge in [if m.sore > 0.0 { 3.0f32 } else { 1.5 }, 0.0] {
+        p.edge = edge
+        p.glow = if m.sore > 0.0 { 1 } else { 0 }
+        if edge == 0.0 { if big { p.sheet(x - 74.0, y - 98.0, 148.0, 104.0) } else { p.sheet(x - 44.0, y - 76.0, 88.0, 82.0) } }
+        p.size(x, y, f, 1.0)
+        if big { giant(mut p, m, x, y, swing) } else { man(mut p, m, x, y, swing) }
+        p.pop()
+    }
+    p.glow = 0
+    p.press(if big { [2.0f32, 1.0, 4.0, 4.0, 4.0][m.age.to_u64()] } else { 1.0 }, 1.0, x, y)
+}
+
+fn hills(mut p: night.pen.Pen, from: f32, base: f32, tall: f32, age: u32, c: u32, mist: u32) {
+    p.sheet(0.0, base - tall * 1.5 - 60.0, night.pen.W, tall * 1.5 + 64.0)
+    let near = tall < 80.0
+    if age == 4 || (age == 3 && near) {
         // Towers, or what is left of a town.
-        for i in 0..26 {
+        for i in 0..30 {
             let k = i.to_f32()
             let x = k * 44.0 - from
-            if x < -50.0 || x > 760.0 { continue }
+            if x < -60.0 || x > 760.0 { continue }
             let h = tall * (0.45 + 0.75 * std.f32.abs(std.f32.sin(k * 2.7 + tall))) + if age == 4 { 40.0 } else { 0.0 }
             p.ink(c, 1.0)
-            p.rect(x, base - h, 38.0, h)
-            if age == 3 { p.tri(x, base - h, x + 38.0, base - h, x + 9.0, base - h - 15.0) }
-            p.ink(if age == 3 { 0x2A2D28 } else if i % 3 == 0 { 0xFF4FD8 } else { 0x46E0F2 }, if age == 3 { 0.5 } else { 0.55 })
-            for q in 0..5 { let u = q.to_f32(); if (i * 7 + q * 5) % 4 != 0 && h > 24.0 + u * 15.0 { p.rect(x + 7.0 + (u * 13.0) % 22.0, base - h + 9.0 + u * 15.0, 7.0, 4.5) } }
+            if age == 3 {
+                p.shape(9)
+                p.point(x, base); p.point(x, base - h - 15.0); p.point(x + 7.0, base - h - 11.0); p.point(x + 11.0, base - h - 2.0); p.point(x + 18.0, base - h - 5.0); p.point(x + 22.0, base - h + 9.0); p.point(x + 31.0, base - h + 5.0); p.point(x + 38.0, base - h + 14.0); p.point(x + 38.0, base)
+            } else { p.rect(x, base - h, 38.0, h); p.rect(x + 6.0, base - h - 7.0, 22.0, 8.0); p.line(x + 11.0, base - h - 6.0, x + 11.0, base - h - 24.0, 1.4) }
+            p.ink(0x000000, 0.25)
+            p.rect(x + 28.0, base - h + 14.0, 10.0, h - 14.0)
+            for r in 0..8 { for q in 0..3 {
+                let wy = base - h + 18.0 + r.to_f32() * 13.0
+                if wy > base - 12.0 { break }
+                let on = (i * 7 + r * 5 + q * 3) % 5
+                if age == 3 { p.ink(if on == 1 { 0xFF9A3C } else { 0x1C1E1A }, if on == 1 { 0.5 } else { 0.7 }); p.rect(x + 5.0 + q.to_f32() * 10.0, wy, 6.0, 7.0) }
+                else if on < 3 { p.ink([0xFF4FD8u32, 0x46E0F2, 0xFFE9A8][on], if near { 0.85 } else { 0.5 }); p.rect(x + 4.0 + q.to_f32() * 11.0, wy, 7.0, 3.6) }
+            } }
+            if age == 4 && near && i % 4 == 1 { p.ink(0xFF4FD8, 0.9); p.rect(x + 13.0, base - h + 10.0, 12.0, 34.0); p.ink(0x12071F, 1.0); for q in 0..3 { p.rect(x + 16.0, base - h + 14.0 + q.to_f32() * 10.0, 6.0, 6.0) } }
         }
-        return
+    } else {
+        p.ink(c, 1.0)
+        p.shape(63)
+        p.point(0.0, base)
+        for i in 0..61 { let x = i.to_f32() * 12.0; p.point(x, base - ridge(x + from, tall, age)) }
+        p.point(720.0, base)
+        // Snow, lava or the lit side of the slopes.
+        if !near && age != 2 {
+            for i in 0..60 {
+                let x = i.to_f32() * 12.0
+                let h = ridge(x + from, tall, age)
+                let h2 = ridge(x + 12.0 + from, tall, age)
+                p.ink(if h2 > h { 0xFFFFFF } else { 0x000000 }, if h2 > h { 0.08 } else { 0.08 })
+                p.shape(4)
+                p.point(x, base - h); p.point(x + 12.0, base - h2); p.point(x + 12.0, base - h2 * 0.35); p.point(x, base - h * 0.35)
+            }
+        }
+        if near && age < 3 {
+            // A wood on the near hills.
+            for i in 0..46 {
+                let k = i.to_f32()
+                let x = k * 29.0 + std.f32.sin(k * 3.1) * 9.0 - from
+                if x < -30.0 || x > 750.0 { continue }
+                let y = base - ridge(x + from, tall, age) + 5.0
+                let z = 0.7 + 0.4 * std.f32.abs(std.f32.sin(k * 5.3))
+                if age == 0 {
+                    p.ink(0x4A2A1E, 1.0)
+                    p.line(x, y, x + 5.0 * z, y - 30.0 * z, 3.4)
+                    p.ink(if i % 2 == 0 { 0x5A5A2A } else { 0x6B4A2A }, 1.0)
+                    for q in 0..6 { let a = -3.3 + q.to_f32() * 0.7; let ex = x + 5.0 * z + std.f32.cos(a) * 17.0 * z; let ey = y - 28.0 * z + std.f32.sin(a) * 9.0 * z; p.line(x + 5.0 * z, y - 30.0 * z, (x + 5.0 * z + ex) * 0.5, ey - 3.0, 3.6 * z); p.line((x + 5.0 * z + ex) * 0.5, ey - 3.0, ex, ey + 4.0, 2.4 * z) }
+                } else {
+                    p.ink(if age == 1 { 0x3F7A3E } else { 0x453650 }, 1.0)
+                    if i % 3 == 0 { for q in 0..3 { let u = q.to_f32(); p.tri(x - (12.0 - u * 3.0) * z, y - u * 9.0 * z, x + (12.0 - u * 3.0) * z, y - u * 9.0 * z, x, y - (18.0 + u * 9.0) * z) } }
+                    else { p.dot(x, y - 11.0 * z, 11.0 * z); p.dot(x + 9.0 * z, y - 7.0 * z, 8.0 * z); p.dot(x - 9.0 * z, y - 6.0 * z, 8.0 * z); p.ink(if age == 1 { 0x68A552 } else { 0x6A4F6A }, 1.0); p.dot(x - 3.0 * z, y - 14.0 * z, 6.0 * z) }
+                }
+            }
+        }
     }
-    p.shape(35)
-    p.point(0.0, base)
-    for i in 0..33 {
-        let x = i.to_f32() * 24.0
-        let a = x + from
-        let peak = if age == 0 && tall > 80.0 { 0.45 + 0.75 * std.f32.abs(std.f32.sin(a * 0.008)) } else { 0.55 + 0.3 * std.f32.sin(a * 0.011 + tall) + 0.15 * std.f32.sin(a * 0.031) }
-        p.point(x, base - tall * peak)
-    }
-    p.point(768.0, base)
+    p.press(if age == 4 { 4.0 } else { 3.0 }, -0.7, -from, 0.0)
+    // Air between here and there.
+    p.mist(0.0, base - tall * 1.1, night.pen.W, tall * 1.1 + 2.0, mist, if near { 0.35 } else { 0.6 })
 }
+
+/// How high the land is at one place far away.
+fn ridge(a: f32, tall: f32, age: u32) -> f32 {
+    let peak = if age != 2 && tall > 80.0 { 0.35 + 0.62 * std.f32.abs(std.f32.sin(a * 0.009)) + 0.13 * std.f32.abs(std.f32.sin(a * 0.041)) + 0.05 * std.f32.sin(a * 0.13) } else { 0.55 + 0.3 * std.f32.sin(a * 0.011 + tall) + 0.15 * std.f32.sin(a * 0.031) }
+    tall * peak
+}
+
+fn cloud(mut p: night.pen.Pen, x: f32, y: f32, z: f32, c: u32, low: u32) {
+    for q in [(low, 3.0f32), (c, 0.0)] { p.ink(q.0, 1.0); p.dot(x, y + q.1, 13.0 * z); p.dot(x + 17.0 * z, y - 8.0 * z + q.1, 17.0 * z); p.dot(x + 38.0 * z, y - 3.0 * z + q.1, 14.0 * z); p.dot(x + 54.0 * z, y + 3.0 * z + q.1, 9.0 * z); p.pill(x - 14.0 * z, y + q.1, 78.0 * z, 13.0 * z, 6.0 * z) }
+}
+
+const MIST: [u32; 5] = [0xFFC98A, 0xDDF0FF, 0xFFB48A, 0xB9B49A, 0xB02E8C]
 
 fn scenery(a: Ages, mut p: night.pen.Pen, cam: f32) {
     let age = a.camps[0].age
     let look = SKIES[age.to_u64()]
     p.fade(0.0, 0.0, night.pen.W, 300.0, look[0], look[1])
+    let sun = 530.0 - cam * 0.05
     if age == 4 {
         p.ink(0xFFFFFF, 0.8)
-        for i in 0..36 { let k = i.to_f32(); p.dot((k * 97.3) % 720.0, (k * 53.7) % 170.0, 0.8) }
+        for i in 0..60 { let k = i.to_f32(); p.ink(0xFFFFFF, 0.3 + 0.6 * std.f32.abs(std.f32.sin(k * 7.0 + a.t * 1.5))); p.dot((k * 97.3) % 720.0, (k * 53.7) % 170.0, 0.6 + (k % 3.0) * 0.35) }
+        for q in [(100.0f32, 0.07f32), (84.0, 0.12)] { p.ink(0xFF5FA8, q.1); p.dot(sun - 30.0, 175.0, q.0) }
         p.ink(0xFF5FA8, 1.0)
-        p.dot(500.0 - cam * 0.05, 175.0, 66.0)
-        p.ink(look[1], 1.0)
-        for i in 0..5 { p.rect(420.0 - cam * 0.05, 178.0 + i.to_f32() * 13.0, 160.0, 2.0 + i.to_f32()) }
+        p.dot(sun - 30.0, 175.0, 66.0)
+        p.ink(0xFFB25A, 0.7)
+        p.dome(sun - 30.0, 165.0, 62.0)
+        p.ink(0x5A1866, 1.0)
+        for i in 0..5 { p.rect(sun - 110.0, 170.0 + i.to_f32() * 13.0, 160.0, 2.0 + i.to_f32()) }
+        // Traffic in the air.
+        for i in 0..7 { let k = i.to_f32(); let way = if i % 2 == 0 { 1.0f32 } else { -1.0 }; let x = ((k * 173.0 + a.t * (30.0 + k * 9.0) * way) % 860.0 + 860.0) % 860.0 - 70.0; let y = 96.0 + k * 13.0; p.ink(0x131728, 1.0); p.pill(x, y, 17.0, 4.6, 2.0); p.ink(if way > 0.0 { 0xFF4A5A } else { 0x9FF2FF }, 0.9); p.line(x, y + 2.0, x - 12.0, y + 2.0, 1.4) }
     } else {
-        p.ink(if age == 0 { 0xFFF1B8 } else { 0xFFFBE0 }, 0.95)
-        p.dot(530.0 - cam * 0.05, if age == 0 { 150.0 } else { 80.0 }, if age == 0 { 44.0 } else { 27.0 })
-        p.ink(if age == 3 { 0x3F4544 } else { 0xFFFFFF }, if age == 3 { 0.35 } else { 0.6 })
-        for i in 0..4 {
+        let high: f32 = [150.0f32, 78.0, 168.0, 84.0][age.to_u64()]
+        let r: f32 = [42.0f32, 26.0, 36.0, 24.0][age.to_u64()]
+        for q in [(2.6f32, 0.10f32), (1.8, 0.16), (1.35, 0.25)] { p.ink(0xFFF3C0, q.1); p.dot(sun, high, r * q.0) }
+        p.ink([0xFFF1B8u32, 0xFFFBE0, 0xFFE08A, 0xE9E3C4][age.to_u64()], 1.0)
+        p.dot(sun, high, r)
+        for i in 0..6 {
             let k = i.to_f32()
-            let x = (k * 233.0 + a.t * 5.0 + 900.0 - cam * 0.1) % 860.0 - 70.0
-            p.dot(x, 66.0 + k * 19.0, 15.0); p.dot(x + 19.0, 60.0 + k * 19.0, 20.0); p.dot(x + 41.0, 67.0 + k * 19.0, 14.0)
+            let x = (k * 197.0 + a.t * (3.0 + k) + 900.0 - cam * 0.1) % 900.0 - 100.0
+            cloud(mut p, x, 46.0 + (k * 37.0) % 92.0, 0.6 + (k % 3.0) * 0.28, [0xFFD9A0u32, 0xFFFFFF, 0xFFD0B0, 0x8E938C][age.to_u64()], [0xD98A5Au32, 0xC3DDF0, 0xB9809A, 0x6B706C][age.to_u64()])
         }
+        if age < 3 { p.ink(0x2A1C20, 0.7); for i in 0..5 { let k = i.to_f32(); let x = (a.t * 17.0 + k * 21.0) % 900.0 - 60.0; let y = 92.0 + (k * 11.0) % 23.0; let w = std.f32.sin(a.t * 7.0 + k) * 3.0; p.line(x - 6.0, y - w, x, y, 1.6); p.line(x, y, x + 6.0, y - w, 1.6) } }
     }
-    hills(mut p, cam * 0.18, 306.0, 118.0, age, look[2])
-    hills(mut p, cam * 0.42, 310.0, 60.0, age, look[3])
-    p.ink(look[4], 1.0)
-    p.rect(0.0, 304.0, night.pen.W, 136.0)
-    p.ink(0x000000, 0.16)
-    p.rect(0.0, FLOOR - 7.0, night.pen.W, 16.0)
-    p.ink(if age == 4 { 0xFF4FD8 } else { 0xFFFFFF }, if age == 4 { 0.8 } else { 0.12 })
-    let first = std.f32.floor(cam / 70.0) * 70.0
-    for i in 0..12 { let x = first + i.to_f32() * 70.0 - cam; p.rect(x, FLOOR + 14.0, 30.0, 2.5) }
+    hills(mut p, cam * 0.18, 306.0, 118.0, age, look[2], MIST[age.to_u64()])
+    if age == 0 {
+        // The volcano is awake.
+        let vx = 250.0 - cam * 0.18
+        p.sheet(vx - 130.0, 140.0, 260.0, 168.0)
+        p.ink(0x7A3E30, 1.0)
+        p.shape(7)
+        p.point(vx - 125.0, 306.0); p.point(vx - 62.0, 226.0); p.point(vx - 24.0, 160.0); p.point(vx - 9.0, 166.0); p.point(vx + 20.0, 159.0); p.point(vx + 56.0, 218.0); p.point(vx + 125.0, 306.0)
+        p.ink(0xFF6A1E, 1.0)
+        for q in [(-8.0f32, 164.0f32, -14.0f32, 196.0f32, 7.0f32), (-14.0, 196.0, -4.0, 222.0, 5.0), (-4.0, 222.0, -16.0, 256.0, 4.0), (10.0, 162.0, 22.0, 200.0, 5.0), (22.0, 200.0, 18.0, 232.0, 3.0)] { p.line(vx + q.0, q.1, vx + q.2, q.3, q.4) }
+        p.ink(0xFFD23A, 1.0)
+        p.line(vx - 8.0, 164.0, vx - 14.0, 196.0, 2.6); p.line(vx - 20.0, 162.0, vx + 16.0, 162.0, 5.0)
+        p.press(2.0, 0.9, vx, 0.0)
+        for s in 0..9 { let r = (a.t * 0.09 + s.to_f32() / 9.0) % 1.0; p.ink(if r < 0.12 { 0xFF8A3A } else { 0x6B4540 }, 0.75 * (1.0 - r)); p.dot(vx + r * 74.0 + std.f32.sin(s.to_f32() * 4.0) * 9.0, 156.0 - r * 118.0, 9.0 + r * 27.0) }
+        p.mist(vx - 130.0, 230.0, 260.0, 78.0, MIST[0], 0.5)
+    }
+    hills(mut p, cam * 0.42, 310.0, 60.0, age, look[3], MIST[age.to_u64()])
+    if age == 3 { for i in 0..4 { let k = i.to_f32(); let fx = 110.0 + k * 260.0 - cam * 0.42; for s in 0..7 { let r = (a.t * 0.11 + s.to_f32() / 7.0 + k * 0.3) % 1.0; p.ink(0x24251F, 0.55 * (1.0 - r)); p.dot(fx + r * 46.0, 268.0 - r * 130.0, 6.0 + r * 21.0) } } }
+    // The field itself.
+    p.sheet(0.0, 300.0, night.pen.W, 140.0)
+    p.fade(0.0, 304.0, night.pen.W, 136.0, look[4], [0x5E3A20u32, 0x2F5A26, 0x42381F, 0x35301F, 0x0B0818][age.to_u64()])
+    p.ink([0xB98A52u32, 0xA98B5A, 0x8F7A4E, 0x4A463A, 0x2A2350][age.to_u64()], 1.0)
+    p.rect(0.0, FLOOR - 8.0, night.pen.W, 19.0)
+    p.ink(0x000000, 0.3)
+    p.rect(0.0, FLOOR + 9.0, night.pen.W, 3.0)
+    p.ink(0xFFFFFF, 0.16)
+    p.rect(0.0, FLOOR - 8.0, night.pen.W, 1.6)
+    p.press(3.0, -0.5, -cam, 0.0)
+    if age == 4 {
+        p.ink(0xFF4FD8, 0.55)
+        for i in 0..14 { let x = std.f32.floor(cam / 60.0) * 60.0 + i.to_f32() * 60.0 - cam; p.line(x, 348.0, 360.0 + (x - 360.0) * 1.5, 376.0, 1.3) }
+        for q in [350.0f32, 357.0, 367.0] { p.line(0.0, q, night.pen.W, q, 1.3) }
+        p.ink(0x46E0F2, 0.9)
+        p.rect(0.0, FLOOR + 9.0, night.pen.W, 2.0)
+    }
+    // Things on the ground, each at its own place.
+    let first = std.f32.floor(cam / 46.0)
+    for i in 0..18 {
+        let k = first + i.to_f32()
+        let x = k * 46.0 + std.f32.sin(k * 12.9) * 17.0 - cam
+        let low = std.f32.sin(k * 4.7) > 0.0
+        let y = if low { 362.0 + std.f32.sin(k * 7.7) * 7.0 } else { 325.0 }
+        let kind = (k.to_u32() * 7 + 3) % 5
+        for edge in [1.2f32, 0.0] { p.edge = edge; litter(mut p, age, kind, x, y) }
+        p.edge = 0.0
+    }
+}
+
+/// Small things that lie about: bones and ferns, flowers, broken wheels, wire, lamps.
+fn litter(mut p: night.pen.Pen, age: u32, kind: u32, x: f32, y: f32) {
+    if kind == 0 && age < 4 {
+        p.ink([0x8A6A50u32, 0x9A9A92, 0x7E7468, 0x6E6E64][age.to_u64()], 1.0)
+        p.shape(6); p.point(x - 10.0, y); p.point(x - 7.0, y - 7.0); p.point(x - 1.0, y - 10.0); p.point(x + 5.0, y - 8.0); p.point(x + 10.0, y - 3.0); p.point(x + 11.0, y)
+        if p.edge == 0.0 { p.ink(0xFFFFFF, 0.25); p.shape(4); p.point(x - 7.0, y - 6.0); p.point(x - 1.0, y - 9.4); p.point(x + 2.0, y - 6.0); p.point(x - 5.0, y - 2.0) }
+        return
+    }
+    if age == 0 {
+        if kind == 1 { p.ink(0xFFF4DC, 1.0); p.line(x - 7.0, y - 1.0, x + 6.0, y - 5.0, 3.0); for q in [(-8.0f32, -2.6f32), (-7.0, 0.8), (7.0, -6.6), (7.6, -3.4)] { p.dot(x + q.0, y + q.1, 2.2) } }
+        else if kind == 2 && p.edge == 0.0 { p.ink(0x5E3A20, 1.0); for q in 0..5 { p.line(x + q.to_f32() * 3.0 - 6.0, y, x + q.to_f32() * 4.4 - 9.0, y - 10.0 + std.f32.abs(q.to_f32() - 2.0) * 2.0, 1.6) } }
+        else { for q in 0..5 { let u = q.to_f32() - 2.0; p.ink(if q % 2 == 0 { 0x6B8A3A } else { 0x4E6E2C }, 1.0); p.shape(4); p.point(x, y); p.point(x + u * 5.0 - 2.0, y - 12.0 + std.f32.abs(u) * 3.0); p.point(x + u * 9.0, y - 13.0 + std.f32.abs(u) * 5.0); p.point(x + u * 5.0 + 2.0, y - 7.0 + std.f32.abs(u) * 2.0) } }
+    } else if age == 1 {
+        if kind == 1 { for q in 0..4 { let u = q.to_f32(); p.ink([0xFFFFFFu32, 0xFFD84A, 0xF07A8C, 0xB48CF0][q], 1.0); p.dot(x + u * 6.0 - 9.0, y - 5.0 - std.f32.sin(u * 2.0) * 3.0, 2.2) } }
+        else if kind == 2 { p.ink(0x8A5A30, 1.0); for q in [-13.0f32, 0.0, 13.0] { p.line(x + q, y, x + q, y - 14.0, 3.4) }; p.line(x - 17.0, y - 10.0, x + 17.0, y - 10.0, 2.6); p.line(x - 17.0, y - 5.0, x + 17.0, y - 5.0, 2.6) }
+        else if p.edge == 0.0 { for q in 0..7 { p.ink(if q % 2 == 0 { 0x8CCB62 } else { 0x3F7A34 }, 1.0); let u = q.to_f32() - 3.0; p.line(x + u * 2.4, y, x + u * 3.6, y - 9.0 + std.f32.abs(u), 1.8) } }
+    } else if age == 2 {
+        if kind == 1 { p.ink(0x6B4424, 1.0); p.ring(x, y - 7.0, 7.0, 2.4); p.line(x - 6.0, y - 7.0, x + 6.0, y - 7.0, 1.6); p.line(x, y - 13.0, x, y - 1.0, 1.6) }
+        else if kind == 2 { p.ink(0x8A5A30, 1.0); p.pill(x - 6.0, y - 14.0, 12.0, 14.0, 3.0); p.ink(0x3A3D45, 1.0); p.rect(x - 6.4, y - 11.4, 12.8, 1.8); p.rect(x - 6.4, y - 4.4, 12.8, 1.8) }
+        else if kind == 3 { p.ink(0x23242A, 1.0); for q in [(-4.0f32, -3.0f32), (4.0, -3.0), (0.0, -9.0)] { p.dot(x + q.0, y + q.1, 3.8) } }
+        else if p.edge == 0.0 { p.ink(0xB59A5A, 1.0); for q in 0..6 { let u = q.to_f32() - 2.5; p.line(x + u * 2.4, y, x + u * 4.0, y - 10.0 + std.f32.abs(u), 1.5) } }
+    } else if age == 3 {
+        if kind == 1 { p.ink(0x4A4238, 1.0); p.line(x - 15.0, y, x - 9.0, y - 13.0, 2.6); p.line(x + 15.0, y, x + 9.0, y - 13.0, 2.6); if p.edge == 0.0 { p.ink(0x9AA0A0, 1.0); for q in 0..5 { p.ring(x - 10.0 + q.to_f32() * 5.0, y - 8.0, 4.0, 1.0) } } }
+        else if kind == 2 { p.ink(0xA9945E, 1.0); for q in [(-12.0f32, -7.0f32), (0.0, -7.0), (-6.0, -13.0)] { p.pill(x + q.0, y + q.1, 13.0, 7.0, 3.0) } }
+        else if kind == 3 { p.ink(0x5B6A3C, 1.0); p.rect(x - 9.0, y - 11.0, 18.0, 11.0); if p.edge == 0.0 { p.ink(0x39452A, 1.0); p.line(x - 9.0, y - 8.0, x + 9.0, y - 8.0, 1.4); p.ink(0xF6C52E, 1.0); p.rect(x - 3.0, y - 6.0, 6.0, 2.6) } }
+        else if p.edge == 0.0 { p.ink(0x1E1B14, 0.6); p.pill(x - 15.0, y - 4.0, 30.0, 8.0, 4.0); p.ink(0x6E674E, 1.0); p.line(x - 15.0, y - 2.0, x + 13.0, y - 3.0, 1.6) }
+    } else {
+        if kind == 1 { p.ink(0x3A4259, 1.0); p.line(x, y, x, y - 23.0, 2.8); p.line(x, y - 23.0, x + 7.0, y - 23.0, 2.2); if p.edge == 0.0 { p.ink(0x46E0F2, 1.0); p.line(x + 4.0, y - 21.6, x + 9.0, y - 21.6, 2.4); p.ink(0x46E0F2, 0.13); p.tri(x + 6.0, y - 21.0, x - 6.0, y, x + 20.0, y) } }
+        else if kind == 2 { p.ink(0x2A3150, 1.0); p.pill(x - 8.0, y - 12.0, 16.0, 12.0, 2.0); if p.edge == 0.0 { p.ink(0xFF4FD8, 1.0); p.rect(x - 5.0, y - 8.0, 10.0, 2.0); p.ink(0xF6C52E, 1.0); p.dot(x + 4.0, y - 3.4, 1.2) } }
+        else if kind == 3 { p.ink(0x55617F, 1.0); p.shape(5); p.point(x - 11.0, y); p.point(x - 6.0, y - 8.0); p.point(x + 1.0, y - 5.0); p.point(x + 6.0, y - 10.0); p.point(x + 11.0, y) }
+    }
+}
+
+/// Rows of stones or bricks on a wall: some darker, some lighter, with a lit upper edge.
+fn bricks(mut p: night.pen.Pen, x: f32, y: f32, w: f32, h: f32, bw: f32, bh: f32, c: u32) {
+    p.ink(c, 1.0)
+    p.rect(x, y, w, h)
+    if p.edge > 0.0 { return }
+    let rows = (h / bh).to_u32()
+    let cols = (w / bw).to_u32() + 1
+    for r in 0..rows { for q in 0..cols {
+        let a = night.pen.high(x + q.to_f32() * bw - (r % 2).to_f32() * bw * 0.5, x)
+        let b = night.pen.low(x + (q + 1).to_f32() * bw - (r % 2).to_f32() * bw * 0.5, x + w)
+        if b - a < 2.0 { continue }
+        let top = y + r.to_f32() * bh
+        let tone = (r * 5 + q * 3 + r * q) % 4
+        p.ink(if tone == 0 { 0x000000 } else { 0xFFFFFF }, if tone == 0 { 0.16 } else if tone == 1 { 0.12 } else { 0.03 })
+        p.rect(a + 0.6, top + 0.6, b - a - 1.2, bh - 1.2)
+        p.ink(0x000000, 0.35)
+        p.rect(a, top + bh - 1.0, b - a, 1.1)
+        p.rect(b - 1.0, top, 1.1, bh)
+        p.ink(0xFFFFFF, 0.2)
+        p.rect(a + 0.6, top + 0.5, b - a - 1.8, 1.0)
+    } }
+}
+
+fn banner(mut p: night.pen.Pen, x: f32, y: f32, t: f32, team: u32) {
+    p.ink(0x5A3D22, 1.0)
+    p.line(x, y, x, y - 25.0, 2.4)
+    p.ink(0xF6C52E, 1.0)
+    p.dot(x, y - 26.0, 2.2)
+    let w = std.f32.sin(t * 5.0 + x) * 2.4
+    p.ink(flag(team), 1.0)
+    p.shape(5)
+    p.point(x + 1.0, y - 24.0); p.point(x + 21.0, y - 22.0 + w); p.point(x + 15.0, y - 17.0 + w * 0.7); p.point(x + 21.0, y - 11.0 + w); p.point(x + 1.0, y - 12.0)
+}
+
+fn door(mut p: night.pen.Pen, x: f32, y: f32, r: f32, h: f32, frame: u32) {
+    p.ink(frame, 1.0)
+    p.dome(x, y - h, r + 5.0)
+    p.rect(x - r - 5.0, y - h - 0.5, r * 2.0 + 10.0, h + 0.5)
+    p.ink(0x17100E, 1.0)
+    p.dome(x, y - h, r)
+    p.rect(x - r, y - h - 0.5, r * 2.0, h + 0.5)
 }
 
 fn wall(a: Ages, mut p: night.pen.Pen, team: u32, cam: f32) {
     let c = a.camps[team.to_u64()]
     let x = home(team) - cam
-    if x < -120.0 || x > 840.0 { return }
-    let f = ahead(team)
+    if x < -130.0 || x > 850.0 { return }
     let y = FLOOR + 4.0
-    p.ink(0x000000, 0.2)
-    p.rect(x - 58.0, y - 3.0, 116.0, 7.0)
-    if c.hp <= 0.0 { p.ink(0x4A4640, 1.0); for k in [(-40.0f32, 16.0f32), (-15.0, 25.0), (14.0, 18.0), (38.0, 12.0)] { p.dome(x + k.0, y, k.1) }; return }
-    let door = 0x14100E
-    if c.age == 0 {
-        p.ink(0x7C6B5A, 1.0)
-        p.shape(8)
-        p.point(x - 60.0, y); p.point(x - 52.0, y - 46.0); p.point(x - 30.0, y - 80.0); p.point(x - 6.0, y - 72.0); p.point(x + 18.0, y - 88.0); p.point(x + 42.0, y - 60.0); p.point(x + 54.0, y - 28.0); p.point(x + 58.0, y)
-        p.ink(0x5F5145, 1.0)
-        p.tri(x - 30.0, y - 80.0, x - 6.0, y - 72.0, x - 34.0, y - 28.0)
-        p.tri(x + 18.0, y - 88.0, x + 42.0, y - 60.0, x + 22.0, y - 50.0)
-        p.ink(door, 1.0)
-        p.dome(x + f * 12.0, y, 25.0)
-        p.ink(0xFF9A3C, 0.75 + 0.2 * std.f32.sin(a.t * 11.0))
-        p.tri(x + f * 4.0, y, x + f * 20.0, y, x + f * 12.0, y - 17.0 - std.f32.sin(a.t * 9.0) * 3.0)
-    } else if c.age == 1 {
-        p.fade(x - 44.0, y - 72.0, 88.0, 72.0, 0xA9ADB5, 0x747982)
-        for side in [-1.0f32, 1.0] {
-            p.fade(x + side * 44.0 - 15.0, y - 98.0, 30.0, 98.0, 0xBFC3CA, 0x83888F)
-            p.ink(flag(team), 1.0)
-            p.tri(x + side * 44.0 - 19.0, y - 98.0, x + side * 44.0 + 19.0, y - 98.0, x + side * 44.0, y - 126.0)
-        }
-        p.ink(0xA9ADB5, 1.0)
-        for i in 0..4 { p.rect(x - 28.0 + i.to_f32() * 16.0, y - 81.0, 9.0, 10.0) }
-        p.ink(door, 1.0)
-        p.dome(x, y - 20.0, 17.0); p.rect(x - 17.0, y - 21.0, 34.0, 21.0)
-    } else if c.age == 2 {
-        p.fade(x - 56.0, y - 64.0, 112.0, 64.0, 0xC98B5E, 0x8A5638)
-        p.ink(0x6B3F2A, 1.0)
-        for r in 0..5 { for q in 0..6 { p.rect(x - 54.0 + q.to_f32() * 19.0 + (r % 2).to_f32() * 8.0, y - 56.0 + r.to_f32() * 12.0, 9.0, 1.5) } }
-        p.fade(x - 27.0, y - 104.0, 54.0, 46.0, 0xE9DCC2, 0xBFAE90)
-        p.ink(flag(team), 1.0)
-        p.shape(4); p.point(x - 34.0, y - 102.0); p.point(x - 22.0, y - 121.0); p.point(x + 22.0, y - 121.0); p.point(x + 34.0, y - 102.0)
-        p.ink(door, 1.0)
-        p.dome(x, y - 16.0, 18.0); p.rect(x - 18.0, y - 17.0, 36.0, 17.0)
-        p.rect(x - 15.0, y - 92.0, 9.0, 13.0); p.rect(x + 6.0, y - 92.0, 9.0, 13.0)
-    } else if c.age == 3 {
-        p.ink(0x7F8478, 1.0)
-        p.shape(4); p.point(x - 60.0, y); p.point(x - 48.0, y - 62.0); p.point(x + 48.0, y - 62.0); p.point(x + 60.0, y)
-        p.ink(0x62675C, 1.0)
-        p.pill(x - 34.0, y - 96.0, 68.0, 38.0, 5.0)
-        p.ink(0x1D201A, 1.0)
-        p.rect(x - 26.0, y - 86.0, 52.0, 8.0)
-        p.pill(x - 17.0, y - 36.0, 34.0, 36.0, 3.0)
-        p.ink(0xB9A067, 1.0)
-        for i in 0..7 { p.pill(x - 58.0 + i.to_f32() * 17.0, y - 9.0, 16.0, 9.0, 4.0) }
-        p.ink(flag(team), 1.0)
-        p.rect(x - 48.0, y - 62.0, 96.0, 6.0)
-    } else {
-        let glow: u32 = if team == 0 { 0x38E8FF } else { 0xFF3B6B }
-        p.fade(x - 50.0, y - 80.0, 100.0, 80.0, 0x59658A, 0x1C2140)
-        p.fade(x - 26.0, y - 128.0, 52.0, 54.0, 0xAEBBD6, 0x3E4870)
-        p.ink(glow, 0.95)
-        p.rect(x - 50.0, y - 58.0, 100.0, 3.0)
-        p.rect(x - 26.0, y - 106.0, 52.0, 3.0)
-        p.ring(x, y - 20.0, 17.0 + std.f32.sin(a.t * 4.0), 3.0)
-        p.line(x, y - 128.0, x, y - 150.0, 2.0)
-        p.dot(x, y - 150.0, 3.0 + std.f32.abs(std.f32.sin(a.t * 3.0)) * 2.0)
-        p.ink(0x05060F, 1.0)
-        p.dot(x, y - 20.0, 15.0)
+    p.ink(0x000000, 0.3)
+    p.pill(x - 72.0, y - 5.0, 144.0, 12.0, 6.0)
+    for edge in [1.8f32, 0.0] {
+        p.edge = edge
+        if edge == 0.0 { p.sheet(x - 90.0, y - 172.0, 180.0, 178.0) }
+        p.size(x, y, ahead(team), 1.0)
+        if c.hp <= 0.0 { for k in [(-46.0f32, 17.0f32), (-20.0, 27.0), (14.0, 21.0), (42.0, 14.0), (0.0, 12.0)] { p.ink(0x5A554E, 1.0); p.dome(x + k.0, y, k.1); if edge == 0.0 { p.ink(0x7E786E, 1.0); p.dome(x + k.0 - 3.0, y - 3.0, k.1 * 0.6) } } }
+        else { base(mut p, c, team, x, y, a.t) }
+        p.pop()
     }
-    if c.gun > 0 {
-        let gx = x + f * 6.0
-        let gy = y - 108.0
-        let g = (c.gun - 1).to_u64()
-        let kick = if c.cool > 0.7 { (c.cool - 0.7) * -22.0 } else { 0.0 }
-        p.ink(0x4A3B2E, 1.0)
-        p.line(gx, gy + 6.0, gx - 7.0, gy + 26.0, 4.0)
-        p.line(gx, gy + 6.0, gx + 7.0, gy + 26.0, 4.0)
-        p.ink([0x8A6A48u32, 0x8A5A30, 0x33363D, 0x4A5730, 0xDDE4F2][g], 1.0)
-        bar(mut p, gx, f, gy, -12.0 + kick, 0.0, 22.0 + kick, 4.0, [7.0f32, 5.0, 11.0, 6.0, 8.0][g])
-        p.ink(flag(team), 1.0)
-        p.dot(gx, gy + 2.0, 6.0)
-    }
+    p.press([2.0f32, 2.0, 2.0, 4.0, 4.0][c.age.to_u64()], 1.0, x, y)
+    if c.hp <= 0.0 { return }
     // Damage shows on the wall itself.
     let part = c.hp / WALLS[c.age.to_u64()]
+    if part < 0.8 { p.ink(0x17100E, 0.85); for k in 0..(if part < 0.3 { 5u64 } else if part < 0.55 { 3u64 } else { 1u64 }) { let q = k.to_f32(); let cx = x - 36.0 + (q * 31.0) % 74.0; let cy = y - 26.0 - (q * 23.0) % 38.0; p.line(cx, cy, cx + 5.0, cy + 8.0, 2.0); p.line(cx + 5.0, cy + 8.0, cx + 1.0, cy + 15.0, 1.6); p.line(cx + 5.0, cy + 8.0, cx + 12.0, cy + 11.0, 1.4) } }
     if part < 0.6 {
         for k in 0..(if part < 0.3 { 3u64 } else { 1 }) {
             let q = k.to_f32()
-            p.ink(0x2A2624, 0.35)
-            for s in 0..4 { let r = (a.t * 0.5 + s.to_f32() * 0.25 + q * 0.13) % 1.0; p.ink(0x2A2624, 0.5 * (1.0 - r)); p.dot(x - 26.0 + q * 28.0 + r * 12.0, y - 62.0 - r * 62.0, 6.0 + r * 11.0) }
-            p.ink(0xFF8A2E, 0.9)
-            p.tri(x - 35.0 + q * 28.0, y - 56.0, x - 17.0 + q * 28.0, y - 56.0, x - 26.0 + q * 28.0 + std.f32.sin(a.t * 10.0 + q) * 3.0, y - 80.0)
+            for s in 0..6 { let r = (a.t * 0.4 + s.to_f32() / 6.0 + q * 0.13) % 1.0; p.ink(0x2A2624, 0.5 * (1.0 - r)); p.dot(x - 26.0 + q * 28.0 + r * 16.0, y - 66.0 - r * 74.0, 6.0 + r * 13.0) }
+            let fx = x - 26.0 + q * 28.0
+            let w = std.f32.sin(a.t * 10.0 + q) * 3.0
+            p.ink(0xFF6A1E, 0.95)
+            p.shape(5); p.point(fx - 11.0, y - 54.0); p.point(fx - 7.0, y - 71.0 - w); p.point(fx + w, y - 86.0); p.point(fx + 8.0, y - 69.0 + w); p.point(fx + 11.0, y - 54.0)
+            p.ink(0xFFD23A, 1.0)
+            p.tri(fx - 6.0, y - 54.0, fx + 6.0, y - 54.0, fx + w * 0.6, y - 72.0)
         }
+    }
+}
+
+fn base(mut p: night.pen.Pen, c: Camp, team: u32, x: f32, y: f32, t: f32) {
+    if c.age == 0 {
+        p.ink(0x8C7560, 1.0)
+        p.shape(11)
+        p.point(x - 68.0, y); p.point(x - 64.0, y - 30.0); p.point(x - 52.0, y - 52.0); p.point(x - 34.0, y - 84.0); p.point(x - 14.0, y - 78.0); p.point(x + 4.0, y - 94.0); p.point(x + 24.0, y - 88.0); p.point(x + 40.0, y - 62.0); p.point(x + 56.0, y - 46.0); p.point(x + 62.0, y - 20.0); p.point(x + 68.0, y)
+        if p.edge == 0.0 {
+            p.ink(0xA98F74, 1.0)
+            p.shape(4); p.point(x - 52.0, y - 52.0); p.point(x - 34.0, y - 84.0); p.point(x - 14.0, y - 78.0); p.point(x - 30.0, y - 40.0)
+            p.shape(4); p.point(x - 14.0, y - 78.0); p.point(x + 4.0, y - 94.0); p.point(x + 16.0, y - 72.0); p.point(x - 4.0, y - 56.0)
+            p.ink(0x5F4C3C, 1.0)
+            p.shape(5); p.point(x + 24.0, y - 88.0); p.point(x + 40.0, y - 62.0); p.point(x + 56.0, y - 46.0); p.point(x + 44.0, y - 30.0); p.point(x + 22.0, y - 60.0)
+            for q in [(-58.0f32, -30.0f32, -44.0f32, -22.0f32), (-30.0, -40.0, -36.0, -14.0), (16.0, -72.0, 22.0, -48.0), (46.0, -28.0, 52.0, -8.0)] { p.line(x + q.0, y + q.1, x + q.2, y + q.3, 1.8) }
+            // A hunt, painted on the rock.
+            p.ink(0xB0321E, 1.0)
+            p.line(x - 48.0, y - 28.0, x - 38.0, y - 28.0, 3.0); for q in [-48.0f32, -45.0, -40.0, -38.0] { p.line(x + q, y - 28.0, x + q, y - 22.0, 1.4) }; p.line(x - 38.0, y - 28.0, x - 34.0, y - 34.0, 1.6); p.dot(x - 53.0, y - 31.0, 1.6); p.line(x - 53.0, y - 30.0, x - 53.0, y - 24.0, 1.4)
+            p.ink(0x6B8A3A, 1.0)
+            for q in [(-34.0f32, -82.0f32), (-24.0, -80.0), (6.0, -91.0), (20.0, -88.0), (44.0, -56.0), (-60.0, -34.0)] { p.dome(x + q.0, y + q.1, 5.6) }
+        }
+        p.ink(0x17100E, 1.0)
+        p.shape(6)
+        p.point(x - 12.0, y); p.point(x - 9.0, y - 26.0); p.point(x + 4.0, y - 39.0); p.point(x + 20.0, y - 37.0); p.point(x + 33.0, y - 22.0); p.point(x + 36.0, y)
+        if p.edge == 0.0 { let w = std.f32.sin(t * 11.0) * 2.4; p.ink(0xFF8A2E, 0.22); p.dot(x + 12.0, y - 9.0, 21.0); p.ink(0x5A3D22, 1.0); p.line(x + 3.0, y - 2.0, x + 21.0, y - 5.0, 3.4); p.line(x + 3.0, y - 5.0, x + 21.0, y - 2.0, 3.4); p.ink(0xFF6A1E, 1.0); p.shape(5); p.point(x + 4.0, y - 5.0); p.point(x + 6.0, y - 14.0 + w); p.point(x + 12.0 + w, y - 25.0); p.point(x + 18.0, y - 13.0 - w); p.point(x + 20.0, y - 5.0); p.ink(0xFFD23A, 1.0); p.tri(x + 7.0, y - 5.0, x + 17.0, y - 5.0, x + 12.0 + w * 0.6, y - 16.0) }
+        p.ink(0xFFF4DC, 1.0)
+        for s in [(-1.0f32, -15.0f32), (1.0, 39.0)] { p.line(x + s.1, y, x + s.1 - s.0 * 1.0, y - 20.0, 5.6); p.line(x + s.1 - s.0 * 1.0, y - 20.0, x + s.1 - s.0 * 10.0, y - 41.0, 4.0) }
+        banner(mut p, x - 24.0, y - 78.0, t, team)
+    } else if c.age == 1 {
+        bricks(mut p, x - 46.0, y - 74.0, 92.0, 74.0, 13.0, 8.2, 0x9DA2AB)
+        p.ink(0x9DA2AB, 1.0)
+        for i in 0..5 { p.rect(x - 34.0 + i.to_f32() * 15.0, y - 83.0, 9.0, 10.0) }
+        for side in [-1.0f32, 1.0] {
+            let sx = x + side * 47.0
+            bricks(mut p, sx - 17.0, y - 100.0, 34.0, 100.0, 11.0, 8.0, 0xAEB3BB)
+            p.ink(0x7B8089, 1.0)
+            p.pill(sx - 20.0, y - 106.0, 40.0, 8.0, 2.0)
+            p.ink(flag(team), 1.0)
+            p.tri(sx - 23.0, y - 105.0, sx + 23.0, y - 105.0, sx, y - 140.0)
+            if p.edge == 0.0 { p.ink(shade(team), 1.0); p.tri(sx + 6.0, y - 105.0, sx + 23.0, y - 105.0, sx, y - 140.0); p.ink(0x000000, 0.25); for q in 0..4 { let u = q.to_f32(); p.line(sx - 20.0 + u * 5.0, y - 110.0 - u * 7.6, sx + 20.0 - u * 5.0, y - 110.0 - u * 7.6, 1.2) }; p.ink(0x17100E, 1.0); p.pill(sx - 3.0, y - 88.0, 6.0, 16.0, 3.0); p.ink(0xFFCB5A, 1.0); p.pill(sx - 3.0, y - 54.0, 6.0, 14.0, 3.0); p.ink(0x17100E, 1.0); p.line(sx, y - 54.0, sx, y - 40.0, 1.0) }
+            p.ink(0xF6C52E, 1.0)
+            p.dot(sx, y - 141.0, 2.6)
+        }
+        door(mut p, x, y, 16.0, 22.0, 0x6E737C)
+        if p.edge == 0.0 { p.ink(0x7A4E2A, 1.0); for q in 0..5 { p.line(x - 12.0 + q.to_f32() * 6.0, y - 34.0 + std.f32.abs(q.to_f32() - 2.0) * 3.0, x - 12.0 + q.to_f32() * 6.0, y - 13.0, 2.6) }; for q in 0..3 { p.line(x - 14.0, y - 29.0 + q.to_f32() * 7.0, x + 14.0, y - 29.0 + q.to_f32() * 7.0, 2.0) }
+            p.ink(flag(team), 1.0); p.shape(5); p.point(x - 8.0, y - 70.0); p.point(x + 8.0, y - 70.0); p.point(x + 8.0, y - 48.0); p.point(x, y - 43.0); p.point(x - 8.0, y - 48.0); p.ink(0xF6C52E, 1.0); p.line(x, y - 66.0, x, y - 51.0, 2.2); p.line(x - 5.0, y - 60.0, x + 5.0, y - 60.0, 2.2) }
+        banner(mut p, x - 8.0, y - 82.0, t, team)
+    } else if c.age == 2 {
+        bricks(mut p, x - 62.0, y - 60.0, 124.0, 60.0, 12.0, 6.6, 0xA9613E)
+        for side in [-1.0f32, 1.0] { bricks(mut p, x + side * 56.0 - 9.0, y - 70.0, 18.0, 70.0, 18.0, 10.0, 0xD9CBAF); p.ink(0xEDE2CA, 1.0); p.pill(x + side * 56.0 - 12.0, y - 75.0, 24.0, 7.0, 1.6) }
+        p.ink(0xE9DCC2, 1.0)
+        p.rect(x - 31.0, y - 108.0, 62.0, 50.0)
+        p.pill(x - 66.0, y - 64.0, 132.0, 7.0, 2.0)
+        p.ink(flag(team), 1.0)
+        p.shape(4); p.point(x - 40.0, y - 106.0); p.point(x - 26.0, y - 128.0); p.point(x + 26.0, y - 128.0); p.point(x + 40.0, y - 106.0)
+        if p.edge == 0.0 {
+            p.ink(shade(team), 1.0)
+            for r in 0..3 { let u = r.to_f32(); p.line(x - 36.0 + u * 5.0, y - 110.0 - u * 6.6, x + 36.0 - u * 5.0, y - 110.0 - u * 6.6, 1.6); for q in 0..9 { p.line(x - 32.0 + q.to_f32() * 8.0, y - 107.0 - u * 6.6, x - 32.0 + q.to_f32() * 8.0, y - 110.0 - u * 6.6, 1.2) } }
+            for q in [-21.0f32, 0.0, 21.0] { p.ink(0xB5A483, 1.0); p.rect(x + q - 7.6, y - 97.0, 15.2, 25.0); p.ink(0x2C3A48, 1.0); p.rect(x + q - 5.0, y - 94.0, 10.0, 20.0); p.ink(0xFFD98A, 0.9); p.rect(x + q - 5.0, y - 94.0, 4.4, 9.0); p.ink(0xE9DCC2, 1.0); p.line(x + q, y - 94.0, x + q, y - 74.0, 1.2); p.line(x + q - 5.0, y - 84.4, x + q + 5.0, y - 84.4, 1.2) }
+        }
+        door(mut p, x, y, 16.0, 20.0, 0xD9CBAF)
+        for side in [-1.0f32, 1.0] { p.ink(0x17100E, 1.0); p.pill(x + side * 36.0 - 7.0, y - 40.0, 14.0, 13.0, 2.0); p.ink(0x3A3D45, 1.0); p.line(x + side * 36.0, y - 33.0, x + side * 36.0 + 11.0, y - 34.0, 6.6) }
+        banner(mut p, x, y - 127.0, t, team)
+    } else if c.age == 3 {
+        p.ink(0x8A8E80, 1.0)
+        p.shape(4); p.point(x - 70.0, y); p.point(x - 55.0, y - 66.0); p.point(x + 55.0, y - 66.0); p.point(x + 70.0, y)
+        p.ink(0x71766A, 1.0)
+        p.shape(6); p.point(x - 40.0, y - 64.0); p.point(x - 40.0, y - 92.0); p.point(x - 31.0, y - 100.0); p.point(x + 31.0, y - 100.0); p.point(x + 42.0, y - 90.0); p.point(x + 42.0, y - 64.0)
+        if p.edge == 0.0 {
+            p.ink(0x55594E, 1.0)
+            for q in [-34.0f32, 0.0, 34.0] { p.line(x + q, y - 64.0, x + q * 1.22, y, 1.6) }
+            p.line(x - 62.0, y - 33.0, x + 62.0, y - 33.0, 1.6)
+            for r in 0..2 { for q in 0..7 { p.dot(x - 51.0 + q.to_f32() * 17.0, y - 58.0 + r.to_f32() * 32.0, 1.4) } }
+            p.ink(0xB0B4A6, 1.0)
+            p.line(x - 54.0, y - 65.0, x + 54.0, y - 65.0, 1.8); p.line(x - 30.0, y - 99.0, x + 30.0, y - 99.0, 1.6)
+            p.ink(0x15170F, 1.0)
+            p.pill(x - 32.0, y - 88.0, 66.0, 10.0, 2.0)
+            p.ink(0xFF5A3A, 1.0)
+            p.dot(x + 14.0, y - 83.0, 1.5); p.dot(x + 20.0, y - 83.0, 1.5)
+            for q in 0..8 { p.ink(if q % 2 == 0 { 0xF6C52E } else { 0x1D201A }, 1.0); p.shape(4); let u = x - 20.0 + q.to_f32() * 5.0; p.point(u, y - 40.0); p.point(u + 5.0, y - 40.0); p.point(u + 3.0, y - 45.0); p.point(u - 2.0, y - 45.0) }
+        }
+        p.ink(0x3C4238, 1.0)
+        p.pill(x - 19.0, y - 40.0, 38.0, 40.0, 2.0)
+        if p.edge == 0.0 { p.ink(0x5B6156, 1.0); for q in 0..5 { p.line(x - 16.0, y - 34.0 + q.to_f32() * 7.0, x + 16.0, y - 34.0 + q.to_f32() * 7.0, 2.2) } }
+        p.ink(flag(team), 1.0)
+        p.rect(x - 56.0, y - 62.0, 24.0, 12.0)
+        for i in 0..9 { p.ink(if i % 2 == 0 { 0xB9A067 } else { 0xA18A54 }, 1.0); p.pill(x - 74.0 + i.to_f32() * 16.4, y - 9.0, 17.0, 9.6, 4.4) }
+        for i in 0..3 { p.ink(0xAD955C, 1.0); p.pill(x - 68.0 + i.to_f32() * 16.4, y - 17.0, 17.0, 9.0, 4.4); p.pill(x + 20.0 + i.to_f32() * 16.4, y - 17.0, 17.0, 9.0, 4.4) }
+        p.ink(0x2E3326, 1.0)
+        p.line(x - 32.0, y - 98.0, x - 32.0, y - 128.0, 1.8)
+        p.ink(0x8A8E80, 1.0)
+        p.shape(4); p.point(x - 20.0, y - 101.0); p.point(x - 25.0, y - 118.0); p.point(x - 12.0, y - 112.0); p.point(x - 14.0, y - 101.0)
+        banner(mut p, x + 26.0, y - 99.0, t, team)
+    } else {
+        let glow = neon(team)
+        p.ink(0x59658A, 1.0)
+        p.shape(6); p.point(x - 66.0, y); p.point(x - 60.0, y - 48.0); p.point(x - 46.0, y - 84.0); p.point(x + 46.0, y - 84.0); p.point(x + 60.0, y - 48.0); p.point(x + 66.0, y)
+        p.ink(0x8D9AB8, 1.0)
+        p.shape(6); p.point(x - 28.0, y - 82.0); p.point(x - 24.0, y - 122.0); p.point(x - 13.0, y - 138.0); p.point(x + 13.0, y - 138.0); p.point(x + 24.0, y - 122.0); p.point(x + 28.0, y - 82.0)
+        for s in [-1.0f32, 1.0] { p.ink(0x3A4259, 1.0); p.shape(4); p.point(x + s * 46.0, y - 84.0); p.point(x + s * 60.0, y - 48.0); p.point(x + s * 74.0, y - 112.0); p.point(x + s * 62.0, y - 104.0) }
+        if p.edge == 0.0 {
+            p.ink(0x3E4870, 1.0)
+            for q in [(-60.0f32, -48.0f32, 60.0f32, -48.0f32), (-22.0, -84.0, -30.0, 0.0), (22.0, -84.0, 30.0, 0.0), (-26.0, -104.0, 26.0, -104.0)] { p.line(x + q.0, y + q.1, x + q.2, y + q.3, 1.8) }
+            for q in [(-52.0f32, -42.0f32), (38.0, -42.0), (-46.0, -76.0), (32.0, -76.0)] { p.ink(0x2A3150, 1.0); p.pill(x + q.0, y + q.1, 14.0, 20.0, 2.0); p.ink(glow, 0.8); for r in 0..3 { p.rect(x + q.0 + 3.0, y + q.1 + 4.0 + r.to_f32() * 5.0, if (r + (t * 2.0).to_u64()) % 3 == 0 { 8.0 } else { 5.0 }, 1.8) } }
+            p.ink(0xD5DDEC, 1.0)
+            p.line(x - 45.0, y - 83.0, x + 45.0, y - 83.0, 2.0); p.line(x - 12.0, y - 137.0, x + 12.0, y - 137.0, 2.0)
+            p.ink(glow, 1.0)
+            p.line(x - 61.0, y - 52.0, x + 61.0, y - 52.0, 2.4)
+            for q in 0..3 { p.pill(x - 16.0, y - 130.0 + q.to_f32() * 9.0, 32.0, 4.0, 2.0) }
+            p.ink(glow, 0.2); p.dot(x, y - 22.0, 31.0)
+        }
+        p.ink(0x2A3150, 1.0)
+        p.dot(x, y - 22.0, 22.0)
+        p.ink(glow, 1.0)
+        p.dot(x, y - 22.0, 18.0)
+        p.ink(0x05060F, 1.0)
+        p.dot(x, y - 22.0, 15.0)
+        if p.edge == 0.0 { for q in 0..4 { let u = t * 1.6 + q.to_f32() * 1.571; p.ink(glow, 0.8); p.line(x + std.f32.cos(u) * 4.0, y - 22.0 + std.f32.sin(u) * 4.0, x + std.f32.cos(u + 0.9) * 13.0, y - 22.0 + std.f32.sin(u + 0.9) * 13.0, 2.2) }; p.ink(0xFFFFFF, 1.0); p.dot(x, y - 22.0, 3.0) }
+        p.ink(0xD5DDEC, 1.0)
+        p.line(x, y - 138.0, x, y - 156.0, 2.4)
+        p.ink(glow, 1.0)
+        p.dot(x, y - 157.0, 2.6 + std.f32.abs(std.f32.sin(t * 3.0)) * 2.0)
+    }
+    if c.gun > 0 {
+        let gx = x + 12.0
+        let gy = y - 110.0
+        let g = (c.gun - 1).to_u64()
+        let k = if c.cool > 0.7 { (c.cool - 0.7) * -22.0 } else { 0.0 }
+        p.ink([0x6B4424u32, 0x6B4424, 0x5A3D22, 0x39452A, 0x3A4259][g], 1.0)
+        p.line(gx, gy + 4.0, gx - 10.0, gy + 28.0, 5.0)
+        p.line(gx, gy + 4.0, gx + 10.0, gy + 28.0, 5.0)
+        p.line(gx - 13.0, gy + 28.0, gx + 13.0, gy + 28.0, 5.0)
+        if g == 0 { p.ink(0x8A6A48, 1.0); p.line(gx - 16.0 + k, gy + 5.0, gx + 24.0 + k, gy - 2.0, 5.4); p.ink(0x9A948A, 1.0); p.dot(gx + 25.0 + k, gy - 6.0, 7.0); p.ink(0xE0C89A, 1.0); p.line(gx + 4.0, gy - 1.6, gx + 8.0, gy + 5.0, 3.0) }
+        else if g == 1 { p.ink(0x8A5A30, 1.0); p.line(gx - 16.0 + k, gy + 1.0, gx + 26.0 + k, gy + 1.0, 5.4); p.line(gx + 18.0, gy + 1.0, gx + 9.0, gy - 17.0, 4.0); p.line(gx + 18.0, gy + 1.0, gx + 9.0, gy + 18.0, 4.0); p.ink(0xD3DBE4, 1.0); p.tri(gx + 25.0 + k, gy - 3.0, gx + 35.0 + k, gy + 1.0, gx + 25.0 + k, gy + 5.0) }
+        else if g == 2 { p.ink(0xB9803A, 1.0); p.line(gx - 11.0 + k, gy, gx + 25.0 + k, gy + 3.0, 11.0); p.dot(gx - 18.0 + k, gy, 3.4); p.ink(0x7E5220, 1.0); p.line(gx + 24.0 + k, gy - 4.0, gx + 23.4 + k, gy + 9.0, 4.4); p.line(gx + 4.0 + k, gy - 4.0, gx + 3.6 + k, gy + 6.4, 2.6) }
+        else if g == 3 { p.ink(0x4A5730, 1.0); p.pill(gx - 15.0 + k, gy - 8.0, 25.0, 16.0, 3.0); p.ink(0x23271C, 1.0); p.line(gx + 9.0 + k, gy - 3.0, gx + 33.0 + k, gy - 3.0, 3.6); p.line(gx + 9.0 + k, gy + 3.0, gx + 33.0 + k, gy + 3.0, 3.6); p.pill(gx - 5.0, gy + 6.0, 9.0, 9.0, 1.6) }
+        else { p.ink(0xD5DDEC, 1.0); p.shape(6); p.point(gx - 16.0 + k, gy - 6.0); p.point(gx - 12.0 + k, gy + 8.0); p.point(gx + 14.0 + k, gy + 6.0); p.point(gx + 32.0 + k, gy + 3.0); p.point(gx + 32.0 + k, gy - 2.0); p.point(gx + 8.0 + k, gy - 8.0); p.ink(neon(team), 1.0); p.line(gx - 6.0 + k, gy, gx + 24.0 + k, gy, 2.6); p.dot(gx + 33.0 + k, gy + 0.6, 3.4) }
+        p.ink(flag(team), 1.0)
+        p.dot(gx, gy + 4.0, 5.6)
     }
 }
 
@@ -729,16 +1394,17 @@ fn world(a: Ages, mut p: night.pen.Pen) {
             let y = FLOOR + if big { 0.0 } else { 3.0 }
             let rest = REST[m.kind.to_u64()]
             let swing = if m.cool > rest - 0.35 && m.dead == 0.0 { (m.cool - rest + 0.35) / 0.35 } else { 0.0 }
-            p.ink(0x000000, 0.2)
-            p.rect(x - HALF[m.kind.to_u64()], y - 1.0, HALF[m.kind.to_u64()] * 2.0, 4.0)
+            let wide = if big { 38.0f32 } else { 13.0 }
+            p.ink(0x000000, 0.32)
+            p.pill(x - wide, y - 3.0, wide * 2.0, 6.0, 3.0)
             if m.dead > 0.0 {
                 if m.dead > 1.1 && ((m.dead * 14.0).to_u32()) % 2 == 0 { continue }
                 p.turn(x, y, -ahead(m.team) * night.pen.low(m.dead * 4.0, if big { 0.35 } else { 1.5 }))
             }
-            if big { giant(mut p, m, x, y, swing) } else { man(mut p, m, x, y, swing) }
+            figure(mut p, m, x, y, swing)
             if m.dead > 0.0 { p.pop(); continue }
             if m.hp < life(m.age, m.kind) {
-                let top = y - if big { 78.0 } else { 62.0 }
+                let top = y - if big { 100.0 } else { 70.0 }
                 p.ink(0x000000, 0.6)
                 p.rect(x - 13.0, top, 26.0, 5.0)
                 p.ink(if m.team == 0 { 0x4CC04A } else { 0xE8323E }, 1.0)
@@ -814,8 +1480,7 @@ fn panel(mut a: Ages, mut p: night.pen.Pen, i: night.pen.In) {
         let first = me.waiting > 0 && me.line[0] == k.to_u32()
         let yes = card(mut p, i, x, w, me.gold >= price, if first { me.drill / DRILL[k] } else { 1.0 }, 0xF2B33D, 0xB8611A)
         let m = Body { on: 1, team: 0, age: me.age, kind: k.to_u32(), fired: 1, x: 0.0, hp: 1.0, cool: 0.0, walk: 0.0, dead: 0.0, sore: 0.0, moving: 0.0 }
-        if k == 2 { giant(mut p, m, x + 46.0, if me.age == 4 { 449.0 } else { 431.0 }, 0.0) } else { man(mut p, m, x + 18.0, 433.0, 0.0) }
-        if k == 2 && me.age == 4 { p.ink(0x0E0F13, 1.0); p.rect(x, 435.0, w, 5.0) }
+        if k == 2 { let z = if me.age == 4 { 0.62 } else { 0.7 }; p.size(x + 44.0, 432.0, z, z); figure(mut p, m, x + 40.0, 432.0, 0.0); p.pop() } else { p.size(x + 20.0, 433.0, 0.84, 0.84); figure(mut p, m, x + 20.0, 433.0, 0.0); p.pop() }
         p.ink(0xFFFFFF, 1.0)
         p.text(NAMES[me.age.to_u64()][k], x + w - 4.0, 396.0, 10.5, 2.0)
         p.text("${price.to_u32()}", x + w - 4.0, 412.0, 14.0, 2.0)

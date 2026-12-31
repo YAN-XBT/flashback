@@ -5,7 +5,7 @@ const $=id=>document.getElementById(id), W=720, H=440, body=document.body;
 const LIST=['ages','keep','siege','square','jelly'];
 const GAMES={
   ages:{name:'Cave to Chrome',what:'From clubs to mechs in one war. Kill, learn, evolve.',fn:'night_ages',keys:'<b>1</b><b>2</b><b>3</b> train &nbsp; <b>4</b> gun &nbsp; <b>Q</b> strike from above &nbsp; <b>E</b> evolve &nbsp; <b>←</b><b>→</b> look around',pads:[[['◀',1],['▶',2]]]},
-  keep:{name:'The Last Keep',what:'Build towers, move the hero, let nobody through.',fn:'night_keep',keys:'click a sign to build &nbsp; click the road to move the hero &nbsp; <b>Q</b> fire rain <b>E</b> helpers <b>space</b> next wave',pads:[]},
+  keep:{name:'Bloody Defence',what:'Build towers, move the hero, let nobody through.',fn:'night_keep',keys:'click a sign to build &nbsp; click the road to move the hero &nbsp; <b>Q</b> fire rain <b>E</b> helpers <b>space</b> next wave',pads:[]},
   siege:{name:'Stick Siege',what:'Dig gold. Train stickmen. Break the red statue.',fn:'night_war',keys:'<b>1</b><b>2</b><b>3</b><b>4</b> train &nbsp; <b>Q</b> retreat <b>S</b> defend <b>E</b> attack &nbsp; <b>←</b><b>→</b> look around',pads:[[['◀',1],['▶',2]]]},
   square:{name:"Square's Bad Day",what:'Ten levels of dots that never stop. It counts your deaths.',fn:'night_square',keys:'<b>←</b><b>↑</b><b>↓</b><b>→</b> or <b>W</b><b>A</b><b>S</b><b>D</b>',pads:[[null,['▲',4],null,['◀',1],['▼',8],['▶',2]]]},
   jelly:{name:'Jelly Volley',what:'Two jellies, one net, one keyboard. Grab a friend.',fn:'night_jelly',keys:'red <b>A</b><b>W</b><b>D</b> &nbsp; green <b>←</b><b>↑</b><b>→</b> &nbsp; alone: either',pads:[[['◀',16],['▲',64],['▶',32]],[['◀',1],['▲',4],['▶',2]]]},
@@ -18,7 +18,26 @@ const still=matchMedia('(prefers-reduced-motion:reduce)').matches, wait=ms=>new 
 const css=c=>'#'+c.toString(16).padStart(6,'0');
 const FONT='Verdana,Geneva,"DejaVu Sans",sans-serif', BIG='Anton,Impact,Haettenschweiler,sans-serif';
 const letters=new TextDecoder();
+// Textures: small tiles of noise that repeat without a seam. Dark and light spots with some transparency, laid over the colours.
+const TILES=[];
+function tile(kind){
+  if(TILES[kind])return TILES[kind];
+  const N=256,c=document.createElement('canvas');c.width=c.height=N;const g=c.getContext('2d'),im=g.createImageData(N,N);let seed=kind*977+5;
+  const rnd=()=>(seed=Math.imul(seed,1103515245)+12345&0x7fffffff)/0x7fffffff;
+  const layer=(a,b)=>{const m=Array.from({length:a*b},rnd),s=t=>t*t*(3-2*t);return(x,y)=>{const u=x*a/N,w=y*b/N,i=u|0,j=w|0,p=s(u-i),q=s(w-j),k=(i,j)=>m[(j%b)*a+i%a];return(k(i,j)*(1-p)+k(i+1,j)*p)*(1-q)+(k(i,j+1)*(1-p)+k(i+1,j+1)*p)*q}};
+  const L={1:[[64,64,.5],[128,128,.5]],2:[[8,8,.35],[16,16,.25],[40,40,.2],[128,128,.2]],3:[[6,6,.3],[24,32,.3],[64,96,.2],[128,128,.2]],4:[[4,64,.4],[8,128,.35],[12,12,.25]]}[kind].map(l=>[layer(l[0],l[1]),l[2]]);
+  const crack=[layer(7,7),layer(13,13)],power=[0,1.1,2.1,1.9,1.5][kind];
+  for(let y=0;y<N;y++)for(let x=0;x<N;x++){
+    let a=0;for(const l of L)a+=l[0](x,y)*l[1];a=(a-.5)*power;
+    if(kind===2){const r=Math.abs(crack[0](x,y)-.5),r2=Math.abs(crack[1](x,y)-.5);if(r<.022)a-=(.022-r)*24;if(r2<.02)a-=(.02-r2)*12}
+    if(kind===3&&rnd()<.012)a+=rnd()<.5?.5:-.5;
+    const i=(y*N+x)*4,o=a>0?255:0;im.data[i]=im.data[i+1]=im.data[i+2]=o;im.data[i+3]=Math.min(Math.abs(a),.6)*255;
+  }
+  g.putImageData(im,0,0);return TILES[kind]=c;
+}
+const sheet=document.createElement('canvas'),onSheet=sheet.getContext('2d');
 function paint(g,v,n,text,quiet){
+  const under=g;let spot=null;
   let i=0; g.lineCap='round';
   const disc=(x,y,r)=>{g.beginPath();g.arc(x,y,Math.max(r,0),0,7);g.fill()};
   while(i<n)switch(v[i]){
@@ -36,6 +55,21 @@ function paint(g,v,n,text,quiet){
     case 12:g.restore();i+=1;break;
     case 13:g.beginPath();g.roundRect(v[i+1],v[i+2],v[i+3],v[i+4],v[i+5]);g.fill();i+=6;break;
     case 14:{const m=v[i+1];g.beginPath();for(let k=0;k<m;k++)g.lineTo(v[i+2+k*2],v[i+3+k*2]);g.fill();i+=2+m*2;break}
+    case 15:{const m=v[i+2];g.lineWidth=v[i+1];g.lineJoin='round';g.beginPath();for(let k=0;k<m;k++)g.lineTo(v[i+3+k*2],v[i+4+k*2]);g.closePath();g.fill();g.stroke();i+=3+m*2;break}
+    case 16:g.save();g.translate(v[i+1],v[i+2]);g.scale(v[i+3],v[i+4]);g.translate(-v[i+1],-v[i+2]);i+=5;break;
+    case 17:{ // a sheet of its own
+      const m=g.getTransform(),x=m.a*v[i+1]+m.e,y=m.d*v[i+2]+m.f,x2=x+m.a*v[i+3],y2=y+m.d*v[i+4],turned=m.b!==0;
+      const l=turned?0:Math.max(Math.floor(Math.min(x,x2)),0),t=turned?0:Math.max(Math.floor(Math.min(y,y2)),0),w=(turned?under.canvas.width:Math.min(Math.ceil(Math.max(x,x2)),under.canvas.width))-l,h=(turned?under.canvas.height:Math.min(Math.ceil(Math.max(y,y2)),under.canvas.height))-t;
+      if(sheet.width<under.canvas.width||sheet.height<under.canvas.height){sheet.width=under.canvas.width;sheet.height=under.canvas.height}
+      spot={l,t,w:Math.max(w,1),h:Math.max(h,1),m,depth:0};g=onSheet;g.save();g.setTransform(1,0,0,1,0,0);g.globalAlpha=1;g.clearRect(0,0,spot.w+2,spot.h+2);g.beginPath();g.rect(0,0,spot.w,spot.h);g.clip();g.setTransform(m.a,m.b,m.c,m.d,m.e-l,m.f-t);g.lineCap='round';i+=5;break}
+    case 18:{
+      const {l,t,w,h,m}=spot,light=v[i+2],k=Math.hypot(m.a,m.b);g.setTransform(1,0,0,1,0,0);g.globalCompositeOperation='source-atop';
+      if(v[i+1]>0){const f=g.createPattern(tile(v[i+1]),'repeat'),z=k*(v[i+1]===1?.4:.7);f.setTransform(new DOMMatrix([z,0,0,z,(m.a*v[i+3]+m.c*v[i+4]+m.e-l)%(256*z),(m.b*v[i+3]+m.d*v[i+4]+m.f-t)%(256*z)]));g.globalAlpha=v[i+1]===1?.3:.6;g.fillStyle=f;g.fillRect(0,0,w,h)}
+      const f=light<0?g.createLinearGradient(0,0,0,h):g.createLinearGradient(w*.2,0,w*.72,h),s=Math.abs(light);
+      f.addColorStop(0,`rgba(255,246,220,${.34*s})`);f.addColorStop(.42,'rgba(255,246,220,0)');f.addColorStop(.55,'rgba(12,4,24,0)');f.addColorStop(1,`rgba(12,4,24,${.42*s})`);
+      g.globalAlpha=1;g.fillStyle=f;g.fillRect(0,0,w,h);g.restore();
+      g=under;g.save();g.setTransform(1,0,0,1,0,0);g.globalAlpha=1;g.drawImage(sheet,0,0,w,h,l,t,w,h);g.restore();spot=null;i+=5;break}
+    case 19:{const f=g.createLinearGradient(0,v[i+2],0,v[i+2]+v[i+4]),c=v[i+5],q=`${c>>16&255},${c>>8&255},${c&255}`;f.addColorStop(0,`rgba(${q},0)`);f.addColorStop(1,`rgba(${q},${v[i+6]})`);g.globalAlpha=1;g.fillStyle=f;g.fillRect(v[i+1],v[i+2],v[i+3],v[i+4]);i+=7;break}
     default:throw Error('unknown shape '+v[i]);
   }
 }
@@ -102,7 +136,7 @@ function turn(g,id,p,o,wide){
   const u=u32(inp,8),f=f32(inp,8);u[0]=o.keys||0;u[1]=o.hit||0;f[2]=o.mx??-1;f[3]=o.my??-1;u[4]=o.click?1:0;f[5]=o.dt;u[6]=party;u[7]=o.demo?1:0;
   e[GAMES[id].fn](p,pen,inp);
   const n=u32(pen,2),k=wide/W;g.setTransform(k,0,0,k,0,0);
-  paint(g,f32(pen+8,n[0]),n[0],new Uint8Array(e.memory.buffer,pen+8+240000,n[1]),o.demo);
+  paint(g,f32(pen+8,n[0]),n[0],new Uint8Array(e.memory.buffer,pen+8+600000,n[1]),o.demo);
 }
 let now=null,last=0,keys=0,hit=0,mouse={x:-1,y:-1,down:0,click:0},demo;
 const back=$('back'),brush=back.getContext('2d');let BAR=44;
@@ -238,16 +272,25 @@ function about(first){
   if(!w.root.style.left){w.place(first?innerWidth*.24:0,first?innerHeight*.17:0);w.keep();front(w)}
 }
 // Your own old file. It is read here, in the browser, and goes nowhere. Ruffle is fetched only when it is needed.
+// Old games ask for files that lay next to them, or for servers that are long gone. They get the files that were dropped together
+// with them; everything else is answered with "not found" here, and nothing leaves the page (index.html forbids it as well).
+const beside=new Map(),reach=window.fetch.bind(window),own=new URL('.',location.href).href;
+window.fetch=async(what,how)=>{
+  const url=new URL(what.url||what,location.href);if(url.protocol==='blob:'||url.protocol==='data:')return reach(what,how);
+  if([own+'ruffle/',own+'night.wasm',own+'sample.swf'].some(x=>url.href.startsWith(x)))return reach(what,how);
+  const f=beside.get(decodeURIComponent(url.pathname.split('/').pop()).toLowerCase());return f?new Response(f):new Response('',{status:404});
+};
 let ruffle;const wake=()=>ruffle??=new Promise((yes,no)=>{
-  window.RufflePlayer={config:{publicPath:'ruffle/',autoplay:'on',unmuteOverlay:'hidden',splashScreen:false,letterbox:'on',allowScriptAccess:false,allowNetworking:'none',openUrlMode:'deny',contextMenu:'on'}};
+  window.RufflePlayer={config:{publicPath:'ruffle/',autoplay:'on',unmuteOverlay:'hidden',splashScreen:false,letterbox:'on',allowScriptAccess:false,allowNetworking:'internal',openUrlMode:'deny',contextMenu:'on'}};
   const s=document.createElement('script');s.src='ruffle/ruffle.js';s.onload=()=>yes(window.RufflePlayer.newest());s.onerror=()=>{ruffle=null;no(Error('ruffle.js did not load'))};document.head.append(s)});
-function flash(file){
-  const had=wins.find(w=>w.id==='swf');if(had){had.show();if(file)had.open(file);return}
-  const pick=document.createElement('input');pick.type='file';pick.accept='.swf';pick.hidden=true;
-  const say=el('p','','Drop your old .swf here'),d=el('div','slot',say),choose=el('button','go','CHOOSE A FILE'),sample=el('button','plain','or try our own sample'),fine=el('p','fine','It opens right here in your browser and is not sent anywhere. Played by Ruffle; most old games work, some do not.');
+function flash(files){
+  const had=wins.find(w=>w.id==='swf');if(had){had.show();if(files)had.open(files);return}
+  const pick=document.createElement('input');pick.type='file';pick.multiple=true;pick.hidden=true;
+  const say=el('p','','Drop your old .swf here'),d=el('div','slot',say),choose=el('button','go','CHOOSE A FILE'),sample=el('button','plain','or try our own sample'),fine=el('p','fine','It opens right here in your browser and is not sent anywhere. Played by Ruffle; many old games work, some do not. If the game came with more files, drop them all together.');
   d.append(choose,sample,fine,pick);const w=frame('swf','Your old .swf',d);w.root.classList.add('flash');
   const other=el('button','again','ANOTHER FILE');other.hidden=true;w.root.append(other);
-  w.open=async f=>{
+  w.open=async files=>{
+    files=[...files];const f=files.find(f=>/\.swf$/i.test(f.name))||files[0];if(!f)return;beside.clear();for(const x of files)beside.set(x.name.toLowerCase(),x);
     const bytes=new Uint8Array(await f.arrayBuffer()),mark=String.fromCharCode(...bytes.slice(0,3));
     const back=text=>{w.player?.remove();w.player=null;d.replaceChildren(say,choose,sample,fine,pick);say.textContent=text;other.hidden=true;sound(10)};
     if(!['FWS','CWS','ZWS'].includes(mark)){back('That is not a Flash file. It should end with .swf');return}
@@ -256,13 +299,13 @@ function flash(file){
     catch(x){console.error(x);back('This one did not wake up. Try another file.')}
   };
   w.gone=()=>w.player?.remove();
-  choose.onclick=other.onclick=()=>pick.click();pick.onchange=()=>{if(pick.files[0])w.open(pick.files[0]);pick.value=''};
-  sample.onclick=async()=>{const b=await(await fetch('sample.swf')).blob();w.open(new File([b],'sample.swf'))};
-  w.place(30);w.keep();if(small())w.grow(true);front(w);if(file)w.open(file);
+  choose.onclick=other.onclick=()=>pick.click();pick.onchange=()=>{if(pick.files[0])w.open(pick.files);pick.value=''};
+  sample.onclick=async()=>{const b=await(await fetch('sample.swf')).blob();w.open([new File([b],'sample.swf')])};
+  w.place(30);w.keep();if(small())w.grow(true);front(w);if(files)w.open(files);
 }
 addEventListener('dragover',x=>{x.preventDefault();if(body.className==='')body.toggleAttribute('data-drop',true)});
 addEventListener('dragleave',x=>{if(!x.relatedTarget)body.removeAttribute('data-drop')});
-addEventListener('drop',x=>{x.preventDefault();body.removeAttribute('data-drop');const f=x.dataTransfer?.files[0];if(f&&body.className===''){wakeEar();flash(f)}});
+addEventListener('drop',x=>{x.preventDefault();body.removeAttribute('data-drop');const f=[...x.dataTransfer?.files||[]];if(f[0]&&body.className===''){wakeEar();flash(f)}});
 function bin(){
   const d=el('div','paper bin'),say=el('p','say','4 objects. Nobody came back for them.');
   for(const [name,size,word] of [['Flash Player','1996 – 2020','Too late to restore. That is why there is Blood.'],['toolbar_free_smileys.exe','666 KB','You know what you did.'],['homework_final_FINAL.doc','0 KB','It was empty the whole time.'],['one more level.txt','3:47 am','You promised.']]){const b=el('button','row',el('span','',name),el('i','',size));b.onclick=()=>{say.textContent=word;sound(10)};d.append(b)}

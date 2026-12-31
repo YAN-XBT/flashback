@@ -3,7 +3,7 @@
 Flash died on December 31, 2020. Blood brought it back: here are five new browser games in the old spirit, written in [Blood](https://blood-lang.org).
 
 - **Cave to Chrome**: one road, two bases, five ages from clubs to mechs. Kill, learn, evolve. With its own march.
-- **The Last Keep**: towers, a hero, three roads of eight waves.
+- **Bloody Defence**: towers, a hero, three roads of eight waves.
 - **Stick Siege**: dig gold, train stickmen, break the red statue. Five battles.
 - **Square's Bad Day**: ten levels of dots that never stop. It counts your deaths.
 - **Jelly Volley**: two jellies, one net. Two players on one keyboard, or alone.
@@ -35,4 +35,4 @@ The headline font is Anton, under the SIL Open Font License (`site/anton-license
 
 ## Your own old .swf
 
-The desktop has a window for your own old Flash file. The file is opened in the browser and is not sent anywhere. It is played by [Ruffle](https://ruffle.rs), an open Flash player that is not ours and is not written in Blood (`site/ruffle/`, MIT or Apache 2.0, build nightly-2026-12-31, unchanged). `site/sample.swf` is our own small test movie. There are no other people's games here.
+The desktop has a window for your own old Flash file. The file is opened in the browser and is not sent anywhere. Many old games open, some do not. If a game asks for files that lay next to it, drop them all together. Any other request it makes is answered with "not found" on the page. It is played by [Ruffle](https://ruffle.rs), an open Flash player that is not ours and is not written in Blood (`site/ruffle/`, MIT or Apache 2.0, build nightly-2026-12-31, unchanged). `site/sample.swf` is our own small test movie. There are no other people's games here.

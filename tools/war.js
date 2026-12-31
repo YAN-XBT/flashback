@@ -8,4 +8,4 @@ line.push((['','timeout','won','LOST','won'][u32(S,1)[0]])+' '+t.toFixed(0)+'s')
 let most=0;const J=A(e.night_jelly_size()),Q=A(e.night_square_size());e.night_jelly_new(J,5);e.night_square_new(Q,5,0,0);e.night_war_new(S,5,0);
 let r=1;const rnd=()=>(r=(r*1103515245+12345)&0x7fffffff)/0x7fffffff;let keys=0;const t0=performance.now();for(let i=0;i<60000;i++){if(i%7==0)keys=rnd()*65536|0;const o={keys:keys|(rnd()<.1?65536:0),hit:rnd()<.05?rnd()*65536|0:0,mx:rnd()*720,my:rnd()*440,click:rnd()<.1?1:0,dt:rnd()*.08,party:i%5000>4700?1:0,demo:i%9000>8000?1:0};
 e.night_war(S,pen,input(o));most=Math.max(most,size());e.night_jelly(J,pen,input(o));most=Math.max(most,size());e.night_square(Q,pen,input(o));most=Math.max(most,size())}
-console.log('60000 random frames of each game, no trap; longest list',most,'of 60000;',((performance.now()-t0)/180000).toFixed(3),'ms a frame')});
+console.log('60000 random frames of each game, no trap; longest list',most,'of 150000;',((performance.now()-t0)/180000).toFixed(3),'ms a frame')});

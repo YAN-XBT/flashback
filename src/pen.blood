@@ -4,10 +4,10 @@ namespace night.pen
 
 pub const W: f32 = 720.0
 pub const H: f32 = 440.0
-const ROOM: u32 = 60000
+const ROOM: u32 = 150000
 const LETTERS: u32 = 4096
 
-@repr(C) @derive(Copy) pub struct Pen { pub n: u32, pub letters: u32, pub v: [f32; 60000], pub t: [u8; 4096] }
+@repr(C) @derive(Copy) pub struct Pen { pub n: u32, pub letters: u32, pub v: [f32; 150000], pub t: [u8; 4096], pub edge: f32, pub glow: u32, hush: u32 }
 
 /// `keys` are held down, `hit` were pressed since the last frame. `party` is on just after midnight.
 @repr(C) @derive(Copy) pub struct In { pub keys: u32, pub hit: u32, pub mx: f32, pub my: f32, pub click: u32, pub dt: f32, pub party: u32, pub demo: u32 }
@@ -36,14 +36,22 @@ pub fn In.clicked(i: In, x: f32, y: f32, w: f32, h: f32) -> bool { i.click != 0 
 
 fn put(mut p: Pen, x: f32) { if p.n < ROOM { p.v[p.n.to_u64()] = x; p.n += 1 } }
 
-pub fn Pen.clear(mut p: Pen) { p.n = 0; p.letters = 0 }
-/// The colour for everything that follows.
-pub fn Pen.ink(mut p: Pen, c: u32, alpha: f32) { put(mut p, 1.0); put(mut p, c.to_f32()); put(mut p, alpha) }
-pub fn Pen.line(mut p: Pen, x: f32, y: f32, x2: f32, y2: f32, w: f32) { for v in [2.0f32, x, y, x2, y2, w] { put(mut p, v) } }
-pub fn Pen.dot(mut p: Pen, x: f32, y: f32, r: f32) { for v in [3.0f32, x, y, r] { put(mut p, v) } }
-pub fn Pen.rect(mut p: Pen, x: f32, y: f32, w: f32, h: f32) { for v in [4.0f32, x, y, w, h] { put(mut p, v) } }
-pub fn Pen.ring(mut p: Pen, x: f32, y: f32, r: f32, w: f32) { for v in [5.0f32, x, y, r, w] { put(mut p, v) } }
-pub fn Pen.tri(mut p: Pen, x: f32, y: f32, x2: f32, y2: f32, x3: f32, y3: f32) { for v in [6.0f32, x, y, x2, y2, x3, y3] { put(mut p, v) } }
+pub fn Pen.clear(mut p: Pen) { p.n = 0; p.letters = 0; p.edge = 0.0; p.glow = 0; p.hush = 0 }
+/// The colour for everything that follows. While `edge` is on, a figure is drawn dark and fatter by that much, and what is
+/// half transparent is left out: that makes the outline. With `glow` the outline is white.
+pub fn Pen.ink(mut p: Pen, c: u32, alpha: f32) {
+    p.hush = if p.edge > 0.0 && alpha < 0.95 { 1 } else { 0 }
+    if p.edge > 0.0 { put(mut p, 1.0); put(mut p, if p.glow != 0 { 16777215.0 } else { 1313802.0 }); put(mut p, 1.0); return }
+    put(mut p, 1.0); put(mut p, c.to_f32()); put(mut p, alpha)
+}
+pub fn Pen.line(mut p: Pen, x: f32, y: f32, x2: f32, y2: f32, w: f32) { if p.hush == 0 { for v in [2.0f32, x, y, x2, y2, w + p.edge * 2.0] { put(mut p, v) } } }
+pub fn Pen.dot(mut p: Pen, x: f32, y: f32, r: f32) { if p.hush == 0 { for v in [3.0f32, x, y, r + p.edge] { put(mut p, v) } } }
+pub fn Pen.rect(mut p: Pen, x: f32, y: f32, w: f32, h: f32) { let e = p.edge; if p.hush == 0 { for v in [4.0f32, x - e, y - e, w + e * 2.0, h + e * 2.0] { put(mut p, v) } } }
+pub fn Pen.ring(mut p: Pen, x: f32, y: f32, r: f32, w: f32) { if p.hush == 0 { for v in [5.0f32, x, y, r, w + p.edge * 2.0] { put(mut p, v) } } }
+pub fn Pen.tri(mut p: Pen, x: f32, y: f32, x2: f32, y2: f32, x3: f32, y3: f32) {
+    if p.edge > 0.0 { p.shape(3); p.point(x, y); p.point(x2, y2); p.point(x3, y3); return }
+    for v in [6.0f32, x, y, x2, y2, x3, y3] { put(mut p, v) }
+}
 /// `side`: 0 starts at x, 1 is centred on it, 2 ends there.
 pub fn Pen.text(mut p: Pen, s: str, x: f32, y: f32, size: f32, side: f32) {
     if p.letters + s.len().to_u32() > LETTERS { return }
@@ -52,17 +60,33 @@ pub fn Pen.text(mut p: Pen, s: str, x: f32, y: f32, size: f32, side: f32) {
 }
 pub fn Pen.sound(mut p: Pen, id: f32) { put(mut p, 8.0); put(mut p, id) }
 /// A box that fades from one colour at the top to another at the bottom.
-pub fn Pen.fade(mut p: Pen, x: f32, y: f32, w: f32, h: f32, top: u32, low: u32) { for v in [9.0f32, x, y, w, h, top.to_f32(), low.to_f32()] { put(mut p, v) } }
+pub fn Pen.fade(mut p: Pen, x: f32, y: f32, w: f32, h: f32, top: u32, low: u32) {
+    if p.edge > 0.0 { p.ink(0, 1.0); p.rect(x, y, w, h); return }
+    for v in [9.0f32, x, y, w, h, top.to_f32(), low.to_f32()] { put(mut p, v) }
+}
 /// The upper half of a disc.
-pub fn Pen.dome(mut p: Pen, x: f32, y: f32, r: f32) { for v in [10.0f32, x, y, r] { put(mut p, v) } }
+pub fn Pen.dome(mut p: Pen, x: f32, y: f32, r: f32) {
+    if p.hush != 0 { return }
+    if p.edge > 0.0 { p.rect(x - r, y - 1.0, r * 2.0, 1.0) }
+    for v in [10.0f32, x, y, r + p.edge] { put(mut p, v) }
+}
 /// Everything until `pop` turns by `a` around x, y.
 pub fn Pen.turn(mut p: Pen, x: f32, y: f32, a: f32) { for v in [11.0f32, x, y, a] { put(mut p, v) } }
 pub fn Pen.pop(mut p: Pen) { put(mut p, 12.0) }
+/// From here on the drawing goes to a sheet of its own, which covers this part of the picture.
+pub fn Pen.sheet(mut p: Pen, x: f32, y: f32, w: f32, h: f32) { for v in [17.0f32, x, y, w, h] { put(mut p, v) } }
+/// Puts the sheet into the picture. What is on it gets a texture: 1 cloth, 2 rock, 3 earth, 4 metal, held at x, y,
+/// and light: from the upper left, or from above when `light` is below zero.
+pub fn Pen.press(mut p: Pen, texture: f32, light: f32, x: f32, y: f32) { for v in [18.0f32, texture, light, x, y] { put(mut p, v) } }
+/// Haze that gets thicker towards the bottom.
+pub fn Pen.mist(mut p: Pen, x: f32, y: f32, w: f32, h: f32, c: u32, much: f32) { for v in [19.0f32, x, y, w, h, c.to_f32(), much] { put(mut p, v) } }
+/// Everything until `pop` is stretched around x, y. A width below zero looks the other way.
+pub fn Pen.size(mut p: Pen, x: f32, y: f32, w: f32, h: f32) { for v in [16.0f32, x, y, w, h] { put(mut p, v) } }
 /// A box with round corners.
-pub fn Pen.pill(mut p: Pen, x: f32, y: f32, w: f32, h: f32, r: f32) { for v in [13.0f32, x, y, w, h, r] { put(mut p, v) } }
+pub fn Pen.pill(mut p: Pen, x: f32, y: f32, w: f32, h: f32, r: f32) { let e = p.edge; if p.hush == 0 { for v in [13.0f32, x - e, y - e, w + e * 2.0, h + e * 2.0, r + e] { put(mut p, v) } } }
 
 /// A filled shape: say how many corners it has, then name them one by one.
-pub fn Pen.shape(mut p: Pen, corners: u32) { put(mut p, 14.0); put(mut p, corners.to_f32()) }
+pub fn Pen.shape(mut p: Pen, corners: u32) { if p.edge > 0.0 { put(mut p, 15.0); put(mut p, p.edge * 2.0) } else { put(mut p, 14.0) }; put(mut p, corners.to_f32()) }
 pub fn Pen.point(mut p: Pen, x: f32, y: f32) { put(mut p, x); put(mut p, y) }
 
 /// A shiny button of the time. True when it was clicked.
